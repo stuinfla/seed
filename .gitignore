@@ -1,0 +1,30 @@
+# Build
+/target/
+*.o
+*.d
+*.rlib
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Secrets
+.env
+*.pem
+*.key
+
+# Release images (too large for git)
+dist/images/**/*.img.gz
+dist/images/backups/
+
+# Rust
+**/*.rs.bk
+Cargo.lock

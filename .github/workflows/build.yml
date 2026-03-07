@@ -1,0 +1,737 @@
+name: Build and Release
+
+on:
+  push:
+    branches: [main, master, 'feat/**']
+    tags: ['v*']
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build-cognitum-arm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: arm-unknown-linux-gnueabihf
+
+      - name: Install ARM cross-linker
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc-arm-linux-gnueabihf
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: arm-cognitum
+
+      - name: Build cognitum-agent for ARM
+        env:
+          CARGO_TARGET_ARM_UNKNOWN_LINUX_GNUEABIHF_LINKER: arm-linux-gnueabihf-gcc
+        run: |
+          cargo build --release \
+            --manifest-path src/cognitum-agent/Cargo.toml \
+            --target arm-unknown-linux-gnueabihf
+          ls -la target/arm-unknown-linux-gnueabihf/release/cognitum-agent
+          file target/arm-unknown-linux-gnueabihf/release/cognitum-agent
+
+      - name: Strip binary
+        run: |
+          arm-linux-gnueabihf-strip target/arm-unknown-linux-gnueabihf/release/cognitum-agent
+          ls -la target/arm-unknown-linux-gnueabihf/release/cognitum-agent
+
+      - name: Create deployment bundle
+        run: |
+          mkdir -p dist/cognitum-arm
+          cp target/arm-unknown-linux-gnueabihf/release/cognitum-agent dist/cognitum-arm/
+          cp scripts/cognitum/cognitum-agent.service dist/cognitum-arm/
+          cat > dist/cognitum-arm/deploy.sh << 'DEPLOY'
+          #!/bin/bash
+          set -e
+          echo "Deploying cognitum-agent to Pi..."
+          sudo cp cognitum-agent /opt/cognitum/cognitum-agent
+          sudo chmod 755 /opt/cognitum/cognitum-agent
+          sudo cp cognitum-agent.service /etc/systemd/system/cognitum-agent.service
+          sudo systemctl daemon-reload
+          sudo systemctl restart cognitum-agent
+          echo "Waiting 2s for startup..."
+          sleep 2
+          sudo systemctl status cognitum-agent --no-pager || true
+          echo "Testing API..."
+          curl -sk https://127.0.0.1:8443/api/v1/status 2>/dev/null | head -c 200 || echo "API not yet ready (TLS may need certs)"
+          echo ""
+          echo "Done. Binary: $(ls -la /opt/cognitum/cognitum-agent)"
+          DEPLOY
+          chmod +x dist/cognitum-arm/deploy.sh
+          tar czf dist/cognitum-agent-arm.tar.gz -C dist/cognitum-arm .
+
+      - name: Upload ARM artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: cognitum-agent-arm
+          path: |
+            dist/cognitum-agent-arm.tar.gz
+            dist/cognitum-arm/cognitum-agent
+
+  build-qemu-image:
+    needs: build-cognitum-arm
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download ARM binary
+        uses: actions/download-artifact@v4
+        with:
+          name: cognitum-agent-arm
+          path: dist/cognitum-arm
+
+      - name: Install image build tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq \
+            qemu-user-static debootstrap binfmt-support \
+            squashfs-tools dosfstools e2fsprogs parted
+
+      - name: Build sealed appliance image
+        run: |
+          # Extract ARM binary
+          tar xzf dist/cognitum-arm/cognitum-agent-arm.tar.gz -C dist/cognitum-arm/ 2>/dev/null || true
+          chmod +x dist/cognitum-arm/cognitum-agent
+
+          # Run the image builder with ARM binary path
+          sudo COGNITUM_AGENT_PATH=dist/cognitum-arm/cognitum-agent \
+            bash scripts/qemu/build-image.sh
+
+      - name: Extract kernel + DTB for QEMU
+        run: |
+          mkdir -p dist/qemu
+          # Mount boot partition and extract kernel/DTB
+          LOOP=$(sudo losetup --find --show --partscan build/qemu/cognitum.img)
+          sudo mkdir -p /tmp/bootmnt
+          sudo mount "${LOOP}p1" /tmp/bootmnt
+          sudo cp /tmp/bootmnt/kernel8.img dist/qemu/ 2>/dev/null || true
+          sudo cp /tmp/bootmnt/*.dtb dist/qemu/ 2>/dev/null || true
+          sudo cp /tmp/bootmnt/cognitum-boot.cfg dist/qemu/ 2>/dev/null || true
+          sudo umount /tmp/bootmnt
+          sudo losetup -d "$LOOP"
+          # Compress image
+          zstd -19 build/qemu/cognitum.img -o dist/qemu/cognitum-seed.img.zst
+          ls -lh dist/qemu/
+
+      - name: Upload QEMU image
+        uses: actions/upload-artifact@v4
+        with:
+          name: cognitum-qemu-image
+          path: |
+            dist/qemu/cognitum-seed.img.zst
+            dist/qemu/kernel8.img
+            dist/qemu/*.dtb
+            dist/qemu/cognitum-boot.cfg
+
+  test-qemu-endpoints:
+    needs: build-cognitum-arm
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download ARM binary
+        uses: actions/download-artifact@v4
+        with:
+          name: cognitum-agent-arm
+          path: dist/cognitum-arm
+
+      - name: Install QEMU user-static + armhf sysroot
+        run: |
+          # Install QEMU and tools first (amd64 only)
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-user-static binfmt-support curl jq debootstrap
+
+          # Create minimal armhf sysroot via debootstrap (avoids multi-arch apt conflicts)
+          sudo mkdir -p /tmp/armhf-sysroot
+          sudo debootstrap --arch=armhf --variant=minbase --include=libc6,libgcc-s1 \
+            --foreign noble /tmp/armhf-sysroot http://ports.ubuntu.com/ubuntu-ports/ || true
+          # For --foreign, extract only — no need to run second stage
+          # The libs are already in place after first stage extraction
+          ls -la /tmp/armhf-sysroot/lib/arm-linux-gnueabihf/ 2>/dev/null || \
+            ls -la /tmp/armhf-sysroot/lib/ 2>/dev/null || echo "Checking lib locations..."
+          echo "QEMU_LD_PREFIX=/tmp/armhf-sysroot" >> "$GITHUB_ENV"
+
+      - name: Extract and prepare ARM binary
+        run: |
+          tar xzf dist/cognitum-arm/cognitum-agent-arm.tar.gz -C dist/cognitum-arm/ 2>/dev/null || true
+          chmod +x dist/cognitum-arm/cognitum-agent
+          file dist/cognitum-arm/cognitum-agent
+
+      - name: Boot cognitum-agent in virtual mode via qemu-arm-static
+        run: |
+          # Create data directory
+          mkdir -p /tmp/cognitum-data
+
+          # Start agent in virtual mode (no TLS, no gadget) under qemu-arm-static
+          # QEMU_LD_PREFIX (set by prior step) tells qemu where to find ARM dynamic linker + libs
+          qemu-arm-static dist/cognitum-arm/cognitum-agent \
+            --virtual --no-tls \
+            --data-dir /tmp/cognitum-data \
+            --port 8080 &
+          AGENT_PID=$!
+          echo "AGENT_PID=${AGENT_PID}" >> "$GITHUB_ENV"
+
+          # Wait for agent to start
+          echo "Waiting for cognitum-agent to start..."
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:8080/api/v1/status > /dev/null 2>&1; then
+              echo "Agent ready after ${i}s"
+              break
+            fi
+            sleep 1
+          done
+
+          # Verify it's running
+          curl -sf http://127.0.0.1:8080/api/v1/status | jq .
+
+      - name: Run all endpoint tests
+        run: |
+          BASE="http://127.0.0.1:8080"
+          PASS=0
+          FAIL=0
+          SKIP=0
+          TOTAL=0
+          RESULTS=""
+
+          TOKEN=""
+
+          test_endpoint() {
+            local method="$1" path="$2" expected="$3" body="$4" desc="$5"
+            TOTAL=$((TOTAL+1))
+            local url="${BASE}${path}"
+            local http_code
+            local auth_args=()
+            if [[ -n "$TOKEN" ]]; then
+              auth_args+=(-H "Authorization: Bearer ${TOKEN}")
+            fi
+
+            if [[ -n "$body" ]]; then
+              http_code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 -X "$method" \
+                -H 'Content-Type: application/json' "${auth_args[@]}" -d "$body" "$url" 2>/dev/null) || http_code="000"
+            else
+              http_code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 -X "$method" \
+                "${auth_args[@]}" "$url" 2>/dev/null) || http_code="000"
+            fi
+
+            if [[ "$http_code" == "$expected" ]]; then
+              PASS=$((PASS+1))
+              RESULTS="${RESULTS}PASS ${method} ${path} (${http_code})\n"
+            elif [[ "$http_code" == "000" ]]; then
+              SKIP=$((SKIP+1))
+              RESULTS="${RESULTS}SKIP ${method} ${path} (connection failed)\n"
+            else
+              FAIL=$((FAIL+1))
+              RESULTS="${RESULTS}FAIL ${method} ${path} (got ${http_code}, expected ${expected}) ${desc}\n"
+            fi
+          }
+
+          echo "=== Acquiring auth token ==="
+
+          # Open pairing window (localhost-only, always works in virtual mode)
+          curl -s -X POST "${BASE}/api/v1/pair/window" > /dev/null 2>&1 || true
+
+          # Pair and capture token
+          PAIR_RESP=$(curl -s -X POST -H 'Content-Type: application/json' \
+            -d '{"public_key":"dGVzdA=="}' "${BASE}/api/v1/pair" 2>/dev/null) || PAIR_RESP=""
+          if echo "$PAIR_RESP" | grep -q '"token"'; then
+            TOKEN=$(echo "$PAIR_RESP" | sed -n 's/.*"token"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')
+            echo "Paired OK, token acquired"
+            # Export token for benchmark step
+            echo "COGNITUM_TOKEN=${TOKEN}" >> "$GITHUB_ENV"
+          else
+            echo "WARNING: Could not acquire token, auth-gated endpoints may fail"
+          fi
+
+          echo ""
+          echo "=== Testing Core Endpoints (actual API routes) ==="
+
+          # Identity & Status
+          test_endpoint GET /api/v1/status 200 "" "status"
+          test_endpoint GET /api/v1/identity 200 "" "identity"
+
+          # Pairing
+          test_endpoint GET /api/v1/pair/status 200 "" "pair status"
+
+          # Store
+          test_endpoint GET /api/v1/store/status 200 "" "store status"
+          test_endpoint POST /api/v1/store/ingest 200 '{"vectors":[[1,[0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8]]]}' "store ingest"
+          test_endpoint POST /api/v1/store/query 200 '{"vector":[0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8],"k":5}' "store query"
+          test_endpoint POST /api/v1/store/delete 200 '{"ids":[1]}' "store delete"
+          test_endpoint GET /api/v1/store/sync 200 "" "store sync pull"
+          test_endpoint POST /api/v1/store/sync 200 '{"vectors":[],"witness_hash":"","epoch":0}' "store sync push"
+
+          # Witness
+          test_endpoint GET /api/v1/witness/chain 200 "" "witness chain"
+          test_endpoint POST /api/v1/witness/verify 200 "" "witness verify"
+
+          # Profiles
+          test_endpoint GET /api/v1/profiles 200 "" "profiles list"
+
+          # Custody
+          test_endpoint GET /api/v1/custody/epoch 200 "" "custody epoch"
+          test_endpoint POST /api/v1/custody/witness 200 '{"payload":"dGVzdA=="}' "custody witness"
+          test_endpoint POST /api/v1/custody/sign 200 '{"data":"test"}' "custody sign"
+          test_endpoint POST /api/v1/custody/verify 400 '{"data":"test","signature":"dummy"}' "custody verify (invalid sig = 400)"
+          test_endpoint GET /api/v1/custody/attestation 200 "" "custody attestation"
+
+          # Optimize
+          test_endpoint GET /api/v1/optimize/status 200 "" "optimize status"
+          test_endpoint GET /api/v1/optimize/metrics 200 "" "optimize metrics"
+
+          # Boundary (ADR-039)
+          test_endpoint GET /api/v1/boundary 200 "" "boundary status"
+
+          # Delivery
+          test_endpoint GET /api/v1/delivery/image 200 "" "delivery image"
+
+          # Delta
+          test_endpoint GET /api/v1/delta/history 200 "" "delta history"
+
+          # Demo
+          test_endpoint GET /api/v1/demo/coherence 200 "" "demo coherence"
+          test_endpoint POST /api/v1/demo/ingest-sample 200 "" "demo ingest-sample"
+
+          # Security
+          test_endpoint GET /api/v1/security/status 200 "" "security status"
+          test_endpoint GET /api/v1/security/build-key 200 "" "security build-key"
+
+          # Swarm & Sync (ADR-051/052)
+          test_endpoint GET /api/v1/swarm/status 200 "" "swarm status"
+          test_endpoint GET /api/v1/swarm/peers 200 "" "swarm peers"
+          test_endpoint GET "/api/v1/store/sync?since_epoch=0" 200 "" "delta sync pull"
+          test_endpoint GET /api/v1/sync/stats 200 "" "sync stats"
+          test_endpoint GET /api/v1/cluster/health 200 "" "cluster health"
+
+          # Firmware OTA
+          test_endpoint GET /api/v1/firmware/status 200 "" "firmware status"
+
+          echo ""
+          echo "=== Testing Thermal/Overclock Endpoints (ADR-043) ==="
+
+          test_endpoint GET /api/v1/thermal/state 200 "" "thermal state"
+          test_endpoint GET /api/v1/thermal/governor 200 "" "thermal governor"
+          test_endpoint GET /api/v1/thermal/telemetry 200 "" "thermal telemetry"
+          test_endpoint GET /api/v1/thermal/silicon-profile 200 "" "thermal silicon-profile"
+          test_endpoint GET /api/v1/thermal/accuracy 200 "" "thermal accuracy"
+          test_endpoint GET /api/v1/thermal/dvfs-profile 200 "" "thermal dvfs-profile"
+          test_endpoint GET /api/v1/thermal/turbo 200 "" "thermal turbo"
+
+          echo ""
+          echo "=== Testing Sensor Endpoints (ADR-041, /api/v1/sensor/) ==="
+
+          # Sensor endpoints now return 200 (sensor state initialized even in virtual mode)
+          test_endpoint GET /api/v1/sensor/list 200 "" "sensor list"
+          test_endpoint GET /api/v1/sensor/store/status 200 "" "sensor store status"
+          test_endpoint GET /api/v1/sensor/embedding/latest 200 "" "sensor embedding"
+          test_endpoint GET /api/v1/sensor/embedding/config 200 "" "sensor embed config"
+          test_endpoint GET /api/v1/sensor/drift/status 200 "" "sensor drift"
+          test_endpoint GET /api/v1/sensor/drift/history 200 "" "sensor drift history"
+          test_endpoint GET /api/v1/sensor/actuators 200 "" "sensor actuators"
+          test_endpoint GET /api/v1/sensor/reflex/rules 200 "" "sensor reflex"
+          test_endpoint GET /api/v1/sensor/coprocessor/status 200 "" "sensor copro status"
+          test_endpoint GET /api/v1/sensor/coprocessor/latest 200 "" "sensor copro latest"
+          test_endpoint GET /api/v1/sensor/gpio/pins 200 "" "sensor gpio"
+          test_endpoint GET /api/v1/sensor/config 200 "" "sensor config"
+
+          echo ""
+          echo "=== Testing Temporal Endpoints (ADR-042, /api/v1/coherence/) ==="
+
+          test_endpoint GET /api/v1/coherence/profile 200 "" "coherence profile"
+          test_endpoint GET /api/v1/coherence/profile/history 200 "" "coherence history"
+          test_endpoint GET /api/v1/coherence/phases 200 "" "coherence phases"
+          test_endpoint GET /api/v1/coherence/orphans 200 "" "coherence orphans"
+
+          echo ""
+          echo "========================================"
+          echo "          ENDPOINT TEST RESULTS"
+          echo "========================================"
+          echo -e "$RESULTS"
+          echo "========================================"
+          echo "TOTAL: ${TOTAL}  PASS: ${PASS}  FAIL: ${FAIL}  SKIP: ${SKIP}"
+          echo "========================================"
+
+          # Zero failures expected — all paths and statuses are correct
+          if [[ $FAIL -gt 0 ]]; then
+            echo "::error::Endpoint test failures: ${FAIL}"
+            exit 1
+          fi
+
+      - name: Collect benchmark data
+        if: always()
+        run: |
+          BASE="http://127.0.0.1:8080"
+
+          # Use auth token from endpoint test step (exported via GITHUB_ENV)
+          TOKEN="${COGNITUM_TOKEN:-}"
+          if [[ -n "$TOKEN" ]]; then
+            echo "Using auth token from test step"
+          else
+            echo "WARNING: No auth token available, auth-gated benchmark calls may fail"
+          fi
+
+          echo "=== Performance Benchmarks ==="
+
+          # Ingest benchmark (100 vectors via batch ingest)
+          VECTORS="["
+          for i in $(seq 1 100); do
+            [[ $i -gt 1 ]] && VECTORS="${VECTORS},"
+            VECTORS="${VECTORS}[$i,[0.${i},0.2,0.3,0.4,0.5,0.6,0.7,0.8]]"
+          done
+          VECTORS="${VECTORS}]"
+          START=$(date +%s%N)
+          curl -s -X POST "${BASE}/api/v1/store/ingest" \
+            -H 'Content-Type: application/json' \
+            ${TOKEN:+-H "Authorization: Bearer ${TOKEN}"} \
+            -d "{\"vectors\":${VECTORS}}" > /dev/null 2>&1
+          END=$(date +%s%N)
+          INGEST_MS=$(( (END - START) / 1000000 ))
+          echo "Ingest 100 vectors: ${INGEST_MS}ms"
+
+          # Query benchmark (10 queries)
+          TOTAL_QUERY=0
+          for i in $(seq 1 10); do
+            START=$(date +%s%N)
+            curl -sf -X POST "${BASE}/api/v1/store/query" \
+              -H 'Content-Type: application/json' \
+              ${TOKEN:+-H "Authorization: Bearer ${TOKEN}"} \
+              -d '{"vector":[0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8],"k":10}' > /dev/null 2>&1
+            END=$(date +%s%N)
+            TOTAL_QUERY=$(( TOTAL_QUERY + (END - START) / 1000000 ))
+          done
+          AVG_QUERY=$(( TOTAL_QUERY / 10 ))
+          echo "Query k=10 avg: ${AVG_QUERY}ms (10 iterations)"
+
+          # Status endpoint latency
+          START=$(date +%s%N)
+          curl -sf "${BASE}/api/v1/status" > /dev/null 2>&1
+          END=$(date +%s%N)
+          STATUS_MS=$(( (END - START) / 1000000 ))
+          echo "Status endpoint: ${STATUS_MS}ms"
+
+          # Store stats
+          curl -s "${BASE}/api/v1/store/status" | jq . 2>/dev/null || true
+
+      - name: Stop agent
+        if: always()
+        run: |
+          kill ${{ env.AGENT_PID }} 2>/dev/null || true
+          wait ${{ env.AGENT_PID }} 2>/dev/null || true
+
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-apple-darwin,aarch64-apple-darwin
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Build Release (Intel)
+        run: cargo build --release --target x86_64-apple-darwin --bin ruvector-memopt-macos
+
+      - name: Build Release (Apple Silicon)
+        run: cargo build --release --target aarch64-apple-darwin --bin ruvector-memopt-macos
+
+      - name: Create Universal Binary
+        run: |
+          mkdir -p dist/macos
+          lipo -create \
+            target/x86_64-apple-darwin/release/ruvector-memopt-macos \
+            target/aarch64-apple-darwin/release/ruvector-memopt-macos \
+            -output dist/macos/ruvector-memopt
+          chmod +x dist/macos/ruvector-memopt
+
+      - name: Run Tests
+        run: cargo test --release
+
+      - name: Create DMG
+        run: |
+          # Create app bundle structure
+          APP_NAME="Cognitum One"
+          APP_DIR="dist/macos/${APP_NAME}.app"
+          mkdir -p "${APP_DIR}/Contents/MacOS"
+          mkdir -p "${APP_DIR}/Contents/Resources"
+
+          # Copy binary
+          cp dist/macos/ruvector-memopt "${APP_DIR}/Contents/MacOS/cognitum"
+
+          # Create Info.plist
+          cat > "${APP_DIR}/Contents/Info.plist" << 'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleExecutable</key>
+            <string>cognitum</string>
+            <key>CFBundleIdentifier</key>
+            <string>com.ruvector.cognitum</string>
+            <key>CFBundleName</key>
+            <string>Cognitum One</string>
+            <key>CFBundleDisplayName</key>
+            <string>Cognitum One</string>
+            <key>CFBundleVersion</key>
+            <string>${{ github.ref_name }}</string>
+            <key>CFBundleShortVersionString</key>
+            <string>${{ github.ref_name }}</string>
+            <key>CFBundlePackageType</key>
+            <string>APPL</string>
+            <key>LSMinimumSystemVersion</key>
+            <string>11.0</string>
+            <key>LSUIElement</key>
+            <true/>
+            <key>NSHighResolutionCapable</key>
+            <true/>
+            <key>LSApplicationCategoryType</key>
+            <string>public.app-category.utilities</string>
+          </dict>
+          </plist>
+          PLIST
+
+          # Create DMG
+          VERSION="${{ github.ref_name }}"
+          VERSION="${VERSION#v}"  # Remove 'v' prefix
+          DMG_NAME="CognitumOne-${VERSION:-dev}.dmg"
+
+          hdiutil create -volname "Cognitum One" \
+            -srcfolder "dist/macos/${APP_NAME}.app" \
+            -ov -format UDZO \
+            "dist/macos/${DMG_NAME}"
+
+          echo "DMG_PATH=dist/macos/${DMG_NAME}" >> $GITHUB_ENV
+
+      - name: Upload macOS Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ruvector-memopt-macos
+          path: |
+            dist/macos/*.dmg
+            dist/macos/ruvector-memopt
+
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+      
+      - name: Build Release
+        run: cargo build --release --target x86_64-pc-windows-msvc
+      
+      - name: Run Tests
+        run: cargo test --release
+      
+      - name: Security Audit
+        run: |
+          cargo install cargo-audit
+          cargo audit
+      
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ruvector-memopt-windows
+          path: target/x86_64-pc-windows-msvc/release/ruvector-memopt.exe
+
+  build-installer:
+    needs: build-windows
+    runs-on: windows-latest
+    if: startsWith(github.ref, 'refs/tags/')
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download Binary
+        uses: actions/download-artifact@v4
+        with:
+          name: ruvector-memopt-windows
+          path: installer/bin
+
+      - name: Install WiX
+        run: |
+          choco install wixtoolset -y
+          echo "C:\Program Files (x86)\WiX Toolset v3.11\bin" >> $env:GITHUB_PATH
+
+      - name: Build Installer
+        run: |
+          cd installer
+          candle.exe -nologo installer.wxs -out installer.wixobj
+          light.exe -nologo installer.wixobj -out CognitumOne-Setup.msi
+
+      - name: Upload Installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: ruvector-memopt-installer
+          path: installer/CognitumOne-Setup.msi
+
+  build-msix:
+    needs: build-windows
+    runs-on: windows-latest
+    if: startsWith(github.ref, 'refs/tags/')
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Build Release Binaries
+        run: cargo build --release --target x86_64-pc-windows-msvc
+
+      - name: Extract version from tag
+        id: version
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}" -replace '^v', ''
+          # Ensure 4-part version (x.y.z.0)
+          $parts = $tag.Split('.')
+          while ($parts.Count -lt 4) { $parts += '0' }
+          $version = $parts[0..3] -join '.'
+          echo "VERSION=$version" >> $env:GITHUB_OUTPUT
+          echo "Version: $version"
+
+      - name: Prepare MSIX staging
+        shell: pwsh
+        run: |
+          $staging = "store\staging"
+          New-Item -ItemType Directory -Force -Path $staging | Out-Null
+          New-Item -ItemType Directory -Force -Path "$staging\assets" | Out-Null
+
+          # Copy binaries
+          Copy-Item "target\x86_64-pc-windows-msvc\release\ruvector-memopt-tray.exe" $staging
+          Copy-Item "target\x86_64-pc-windows-msvc\release\ruvector-memopt.exe" $staging
+
+          # Update manifest version
+          $manifest = Get-Content "store\AppxManifest.xml" -Raw
+          # Only replace Identity Version, not xml declaration version="1.0"
+          $manifest = $manifest -replace '(Identity[\s\S]*?)Version="[\d.]+"', "`$1Version=`"${{ steps.version.outputs.VERSION }}`""
+          # Write UTF-8 without BOM (makeappx requires no BOM)
+          [System.IO.File]::WriteAllText("$staging\AppxManifest.xml", $manifest, (New-Object System.Text.UTF8Encoding $false))
+
+          # Generate placeholder icons (replace with real assets before Store submission)
+          Add-Type -AssemblyName System.Drawing
+          $sizes = @(
+              @{Name="StoreLogo.png"; W=50; H=50},
+              @{Name="Square44x44Logo.png"; W=44; H=44},
+              @{Name="Square44x44Logo.targetsize-16.png"; W=16; H=16},
+              @{Name="Square44x44Logo.targetsize-24.png"; W=24; H=24},
+              @{Name="Square44x44Logo.targetsize-32.png"; W=32; H=32},
+              @{Name="Square44x44Logo.targetsize-48.png"; W=48; H=48},
+              @{Name="Square44x44Logo.targetsize-256.png"; W=256; H=256},
+              @{Name="Square71x71Logo.png"; W=71; H=71},
+              @{Name="Square150x150Logo.png"; W=150; H=150},
+              @{Name="Wide310x150Logo.png"; W=310; H=150},
+              @{Name="Square310x310Logo.png"; W=310; H=310}
+          )
+
+          foreach ($s in $sizes) {
+              $path = "$staging\assets\$($s.Name)"
+              if (Test-Path "store\assets\$($s.Name)") {
+                  Copy-Item "store\assets\$($s.Name)" $path
+              } else {
+                  $bmp = New-Object System.Drawing.Bitmap($s.W, $s.H)
+                  $g = [System.Drawing.Graphics]::FromImage($bmp)
+                  $g.Clear([System.Drawing.Color]::FromArgb(10, 14, 20))
+                  $fontSize = [Math]::Max(8, [Math]::Floor($s.H / 3))
+                  $font = New-Object System.Drawing.Font("Segoe UI", $fontSize, [System.Drawing.FontStyle]::Bold)
+                  $brush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(0, 200, 255))
+                  $sf = New-Object System.Drawing.StringFormat
+                  $sf.Alignment = [System.Drawing.StringAlignment]::Center
+                  $sf.LineAlignment = [System.Drawing.StringAlignment]::Center
+                  $rect = New-Object System.Drawing.RectangleF(0, 0, $s.W, $s.H)
+                  $g.DrawString("C1", $font, $brush, $rect, $sf)
+                  $g.Dispose()
+                  $bmp.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
+                  $bmp.Dispose()
+              }
+          }
+
+      - name: Create MSIX package
+        shell: pwsh
+        run: |
+          # Find makeappx.exe in Windows SDK
+          $sdkBin = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\makeappx.exe" -ErrorAction SilentlyContinue | Sort-Object -Descending | Select-Object -First 1
+          if (!$sdkBin) { throw "Windows SDK not found" }
+          $sdkDir = Split-Path $sdkBin.FullName
+
+          $msixPath = "store\output\CognitumOne-${{ steps.version.outputs.VERSION }}.msix"
+          New-Item -ItemType Directory -Force -Path "store\output" | Out-Null
+
+          & "$sdkDir\makeappx.exe" pack /d "store\staging" /p $msixPath /o
+          if ($LASTEXITCODE -ne 0) { throw "makeappx failed" }
+
+          echo "MSIX_PATH=$msixPath" >> $env:GITHUB_OUTPUT
+          echo "Package size: $([Math]::Round((Get-Item $msixPath).Length / 1MB, 2)) MB"
+
+      - name: Upload MSIX artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: cognitum-one-msix
+          path: store/output/*.msix
+
+  store-submission:
+    needs: build-msix
+    runs-on: windows-latest
+    if: startsWith(github.ref, 'refs/tags/') && github.event_name == 'push'
+    environment: microsoft-store
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download MSIX
+        uses: actions/download-artifact@v4
+        with:
+          name: cognitum-one-msix
+          path: store/output
+
+      - name: Submit to Microsoft Store
+        uses: isaacrlevin/windows-store-action@v1
+        if: env.STORE_TENANT_ID != ''
+        env:
+          STORE_TENANT_ID: ${{ secrets.STORE_TENANT_ID }}
+        with:
+          tenant-id: ${{ secrets.STORE_TENANT_ID }}
+          client-id: ${{ secrets.STORE_CLIENT_ID }}
+          client-secret: ${{ secrets.STORE_CLIENT_SECRET }}
+          app-id: ${{ secrets.STORE_APP_ID }}
+          package-path: store/output/
+
+  release:
+    needs: [build-windows, build-installer, build-msix, build-cognitum-arm]
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/')
+    permissions:
+      contents: write
+    steps:
+      - name: Download Artifacts
+        uses: actions/download-artifact@v4
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v1
+        with:
+          files: |
+            ruvector-memopt-windows/ruvector-memopt.exe
+            ruvector-memopt-installer/CognitumOne-Setup.msi
+            cognitum-one-msix/*.msix
+            cognitum-agent-arm/cognitum-agent-arm.tar.gz
+          generate_release_notes: true

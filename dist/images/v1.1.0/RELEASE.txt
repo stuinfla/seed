@@ -1,0 +1,37 @@
+Cognitum Seed Release v1.1.0
+2026-02-25 03:49:37 UTC
+
+Image:    cognitum-seed-v1.1.0.img.gz
+Size:     1200.8 MB (compressed)
+SHA-256:  8d39fd0fed623a2c801cc7abb111cab72bc47b30b01ac49cbc0b40b900bb290a
+
+Contents:
+  - Raspbian 13 (trixie) armhf
+  - cognitum-agent (latest from feat/mcp-proxy)
+  - USB composite gadget (NCM + mass_storage)
+  - mDNS (cognitum.local)
+  - seccomp sandbox
+  - TLS + bearer token auth (ADR-048)
+  - 63+ API endpoints
+
+IMPORTANT - After flashing:
+  1. Insert SD card into Pi Zero 2 W
+  2. Boot and wait ~30s
+  3. SSH in:  ssh genesis@cognitum.local
+  4. Run:    sudo bash /opt/cognitum/scripts/first-boot.sh
+  5. Reboot: sudo reboot
+  6. Verify: curl -sk https://169.254.42.1:8443/api/v1/status
+
+This generates unique identity (UUID, keys, TLS cert) for the device.
+
+Sanitized from image:
+  [x] Device UUID and Ed25519 keypair
+  [x] TLS certificate and private key
+  [x] WiFi credentials (SSID, PSK)
+  [x] Paired client tokens
+  [x] RVF vector store data
+  [x] SSH authorized_keys
+  [x] Bash history
+  [x] DVFS/silicon profiles
+  [x] Journal logs
+  [x] apt cache

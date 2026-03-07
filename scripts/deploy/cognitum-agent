@@ -1,0 +1,812 @@
+#!/usr/bin/env python3
+"""Cognitum Seed Agent — custody-first RVF HTTP API for Pi Zero 2 W.
+
+Serves the canonical vector store over TLS on port 8443.
+Stdlib only, designed for 2W always-on operation.
+
+ADR-038 API surface — 33 endpoints across 10 categories:
+  Status, Identity, Pairing, Store, Witness, Profiles,
+  Custody, Optimize, Delivery, Delta
+"""
+
+import hashlib
+import json
+import math
+import os
+import queue
+import ssl
+import struct
+import sys
+import threading
+import time
+from http.server import HTTPServer, BaseHTTPRequestHandler
+from pathlib import Path
+
+# ── Configuration ──────────────────────────────────────────────
+BIND_ADDR = os.environ.get("BIND_ADDR", "0.0.0.0")
+BIND_PORT = int(os.environ.get("BIND_PORT", "8443"))
+TLS_CERT = os.environ.get("TLS_CERT_FILE", "/var/lib/cognitum/tls/cert.pem")
+TLS_KEY = os.environ.get("TLS_KEY_FILE", "/var/lib/cognitum/tls/key.pem")
+DEVICE_ID_PATH = os.environ.get("DEVICE_ID_FILE", "/var/lib/cognitum/device-id")
+DEVICE_KEY_PATH = os.environ.get("DEVICE_KEY_FILE", "/var/lib/cognitum/device-key")
+DEVICE_KEY_PUB_PATH = DEVICE_KEY_PATH + ".pub"
+STORE_DIR = os.environ.get("RVF_STORE", "/var/lib/cognitum/rvf-store")
+VECTORS_PATH = os.path.join(STORE_DIR, "vectors.json")
+WITNESS_PATH = os.path.join(STORE_DIR, "witness.json")
+PAIRED_HOSTS_PATH = os.path.join(STORE_DIR, "paired_hosts.json")
+MAX_VECTORS = 50000
+BOOT_TIME = time.time()
+VERSION = "0.2.0"
+OPTIMIZATION_INTERVAL = int(os.environ.get("OPTIMIZATION_INTERVAL", "3600"))
+
+# ── File I/O ───────────────────────────────────────────────────
+
+def _load_file(path, fallback="unknown"):
+    try:
+        return Path(path).read_text().strip()
+    except OSError:
+        return fallback
+
+
+def _load_json(path, default):
+    try:
+        with open(path, "r") as f:
+            return json.load(f)
+    except (OSError, json.JSONDecodeError):
+        return default
+
+
+def _save_json(path, data):
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(data, f, separators=(",", ":"))
+    os.replace(tmp, path)
+
+# ── Vector math ────────────────────────────────────────────────
+
+def _dot(a, b):
+    return sum(x * y for x, y in zip(a, b))
+
+
+def _norm(v):
+    return math.sqrt(_dot(v, v)) or 1e-12
+
+
+def _cosine_dist(a, b):
+    return 1.0 - _dot(a, b) / (_norm(a) * _norm(b))
+
+
+def _content_hash(vectors):
+    h = hashlib.sha256()
+    for v in vectors:
+        for f in v.get("data", []):
+            h.update(struct.pack("<f", f))
+    return h.hexdigest()
+
+# ── Witness chain ──────────────────────────────────────────────
+
+class WitnessChain:
+    def __init__(self, path):
+        self.path = path
+        data = _load_json(path, {"entries": [], "head": "0" * 64})
+        self.entries = data.get("entries", [])
+        self.head = data.get("head", "0" * 64)
+
+    def append(self, action_type, payload_hash):
+        h = hashlib.sha256()
+        h.update(bytes.fromhex(self.head))
+        h.update(payload_hash.encode())
+        h.update(struct.pack("<B", action_type))
+        h.update(struct.pack("<Q", int(time.time_ns())))
+        new_hash = h.hexdigest()
+        entry = {
+            "prev_hash": self.head,
+            "action_hash": payload_hash,
+            "witness_type": action_type,
+            "timestamp_ns": time.time_ns(),
+            "hash": new_hash,
+        }
+        self.entries.append(entry)
+        self.head = new_hash
+        self._save()
+        return entry
+
+    def verify(self):
+        prev = "0" * 64
+        for e in self.entries:
+            if e["prev_hash"] != prev:
+                return False, f"break at {e['hash']}"
+            prev = e["hash"]
+        return True, "chain valid"
+
+    def _save(self):
+        _save_json(self.path, {"entries": self.entries, "head": self.head})
+
+    @property
+    def depth(self):
+        return len(self.entries)
+
+# ── Store ──────────────────────────────────────────────────────
+
+class VectorStore:
+    INGEST = 0x01
+    DELETE = 0x03
+    COMPACT = 0x04
+
+    def __init__(self, store_dir, witness):
+        self.store_dir = store_dir
+        self.witness = witness
+        data = _load_json(VECTORS_PATH, {"epoch": 0, "vectors": [], "deleted_ids": []})
+        self.epoch = data.get("epoch", 0)
+        self.vectors = data.get("vectors", [])
+        self.deleted_ids = set(data.get("deleted_ids", []))
+        self.next_id = max((v.get("id", 0) for v in self.vectors), default=0) + 1
+        self._lock = threading.Lock()
+        self._sse_subscribers = []
+        self._optimize_stats = {"compactions": 0, "dead_reclaimed": 0, "last_run": 0}
+
+    def live_vectors(self):
+        return [v for v in self.vectors if v["id"] not in self.deleted_ids]
+
+    def ingest(self, vectors_data, parent_epoch=None):
+        with self._lock:
+            if parent_epoch is not None and parent_epoch != self.epoch:
+                return {
+                    "accepted": False,
+                    "reason": "epoch_mismatch",
+                    "current_epoch": self.epoch,
+                    "parent_epoch": parent_epoch,
+                }
+            if len(self.live_vectors()) + len(vectors_data) > MAX_VECTORS:
+                return {"accepted": False, "reason": "store_full",
+                        "current": len(self.live_vectors()), "max": MAX_VECTORS}
+
+            self.epoch += 1
+            accepted = 0
+            ids = []
+            for v in vectors_data:
+                data = v.get("data")
+                if not isinstance(data, list) or not data:
+                    continue
+                vid = v.get("id", self.next_id)
+                self.next_id = max(self.next_id, vid + 1)
+                entry = {"id": vid, "data": data, "epoch": self.epoch,
+                         "dim": len(data)}
+                if "metadata" in v:
+                    entry["metadata"] = v["metadata"]
+                self.vectors.append(entry)
+                ids.append(vid)
+                accepted += 1
+
+            payload_hash = hashlib.sha256(
+                json.dumps(ids, separators=(",", ":")).encode()
+            ).hexdigest()
+            witness_entry = self.witness.append(self.INGEST, payload_hash)
+            self._save()
+            self._emit_sse("ingest", {"ids": ids, "epoch": self.epoch,
+                                      "witness_hash": witness_entry["hash"]})
+            return {"accepted": True, "count": accepted, "epoch": self.epoch,
+                    "new_epoch": self.epoch, "witness_hash": witness_entry["hash"]}
+
+    def delete(self, ids):
+        with self._lock:
+            deleted = 0
+            for vid in ids:
+                for v in self.vectors:
+                    if v["id"] == vid and vid not in self.deleted_ids:
+                        self.deleted_ids.add(vid)
+                        deleted += 1
+                        break
+            if deleted > 0:
+                self.epoch += 1
+                payload_hash = hashlib.sha256(
+                    json.dumps(ids, separators=(",", ":")).encode()
+                ).hexdigest()
+                self.witness.append(self.DELETE, payload_hash)
+                self._save()
+                self._emit_sse("delete", {"ids": ids, "epoch": self.epoch})
+            return {"deleted": deleted, "epoch": self.epoch}
+
+    def query(self, query_vec, k=5):
+        live = self.live_vectors()
+        scored = []
+        for entry in live:
+            if len(entry["data"]) != len(query_vec):
+                continue
+            dist = _cosine_dist(query_vec, entry["data"])
+            scored.append((dist, entry))
+        scored.sort(key=lambda x: x[0])
+        top_k = scored[:k]
+        return [{
+            "id": e["id"], "distance": round(d, 6),
+            "epoch": e.get("epoch", 0),
+            "metadata": e.get("metadata"),
+        } for d, e in top_k]
+
+    def sync_pull(self, since_epoch):
+        delta = [v for v in self.vectors if v.get("epoch", 0) > since_epoch]
+        deleted_since = [vid for vid in self.deleted_ids]
+        return {
+            "from_epoch": since_epoch, "to_epoch": self.epoch,
+            "vectors": delta, "deletes": deleted_since,
+            "witness_entries": self.witness.entries[-10:],
+        }
+
+    def sync_push(self, payload):
+        parent_epoch = payload.get("from_epoch", 0)
+        vectors_data = payload.get("vectors", [])
+        deletes = payload.get("deletes", [])
+        return_val = self.ingest(vectors_data, parent_epoch=parent_epoch)
+        if return_val.get("accepted") and deletes:
+            self.delete(deletes)
+        return return_val
+
+    def compact(self):
+        with self._lock:
+            before = len(self.vectors)
+            self.vectors = self.live_vectors()
+            reclaimed = before - len(self.vectors)
+            self.deleted_ids.clear()
+            if reclaimed > 0:
+                self.epoch += 1
+                payload_hash = hashlib.sha256(
+                    str(reclaimed).encode()
+                ).hexdigest()
+                self.witness.append(self.COMPACT, payload_hash)
+                self._optimize_stats["compactions"] += 1
+                self._optimize_stats["dead_reclaimed"] += reclaimed
+                self._save()
+                self._emit_sse("compact", {
+                    "reclaimed": reclaimed, "epoch": self.epoch})
+            return {"vectors_compacted": reclaimed, "epoch": self.epoch,
+                    "remaining": len(self.vectors)}
+
+    def subscribe_sse(self, q):
+        self._sse_subscribers.append(q)
+
+    def unsubscribe_sse(self, q):
+        try:
+            self._sse_subscribers.remove(q)
+        except ValueError:
+            pass
+
+    def _emit_sse(self, event_type, data):
+        msg = f"event: {event_type}\ndata: {json.dumps(data, separators=(',', ':'))}\n\n"
+        for q in self._sse_subscribers[:]:
+            try:
+                q.put_nowait(msg)
+            except queue.Full:
+                pass
+
+    def _save(self):
+        _save_json(VECTORS_PATH, {
+            "epoch": self.epoch,
+            "vectors": self.vectors,
+            "deleted_ids": list(self.deleted_ids),
+        })
+
+    @property
+    def status(self):
+        store_size = 0
+        try:
+            store_size = os.path.getsize(VECTORS_PATH)
+        except OSError:
+            pass
+        live = self.live_vectors()
+        return {
+            "vector_count": len(live), "total_vectors": len(self.vectors),
+            "deleted_vectors": len(self.deleted_ids), "epoch": self.epoch,
+            "store_bytes": store_size, "max_vectors": MAX_VECTORS,
+            "dimension": live[0]["dim"] if live else 0,
+            "content_hash": _content_hash(live[:100]),
+        }
+
+# ── Pairing ────────────────────────────────────────────────────
+
+class PairingManager:
+    def __init__(self, path):
+        self.path = path
+        self.hosts = _load_json(path, [])
+        self.pairing_window_end = 0
+
+    def is_window_open(self):
+        return time.time() < self.pairing_window_end
+
+    def open_window(self, duration=30):
+        self.pairing_window_end = time.time() + duration
+
+    def pair(self, host_id, public_key):
+        if not self.is_window_open():
+            return None
+        entry = {"host_id": host_id, "public_key": public_key,
+                 "paired_at": time.time()}
+        self.hosts.append(entry)
+        _save_json(self.path, self.hosts)
+        return entry
+
+    def revoke(self, host_id):
+        before = len(self.hosts)
+        self.hosts = [h for h in self.hosts if h["host_id"] != host_id]
+        _save_json(self.path, self.hosts)
+        return before > len(self.hosts)
+
+# ── Background optimizer ───────────────────────────────────────
+
+def _optimizer_loop(store):
+    while True:
+        time.sleep(OPTIMIZATION_INTERVAL)
+        try:
+            result = store.compact()
+            store._optimize_stats["last_run"] = time.time()
+            if result["vectors_compacted"] > 0:
+                print(f"[optimizer] compacted {result['vectors_compacted']} dead vectors",
+                      file=sys.stderr)
+        except Exception as e:
+            print(f"[optimizer] error: {e}", file=sys.stderr)
+
+# ── Global state ───────────────────────────────────────────────
+
+DEVICE_ID = _load_file(DEVICE_ID_PATH)
+DEVICE_PUB_KEY = _load_file(DEVICE_KEY_PUB_PATH)
+WITNESS = WitnessChain(WITNESS_PATH)
+STORE = VectorStore(STORE_DIR, WITNESS)
+PAIRING = PairingManager(PAIRED_HOSTS_PATH)
+
+# ── HTTP handler ───────────────────────────────────────────────
+
+ROUTES_GET = {}
+ROUTES_POST = {}
+ROUTES_PUT = {}
+ROUTES_DELETE = {}
+
+
+def route_get(path):
+    def decorator(fn):
+        ROUTES_GET[path] = fn
+        return fn
+    return decorator
+
+
+def route_post(path):
+    def decorator(fn):
+        ROUTES_POST[path] = fn
+        return fn
+    return decorator
+
+
+def route_put(path):
+    def decorator(fn):
+        ROUTES_PUT[path] = fn
+        return fn
+    return decorator
+
+
+def route_delete(path):
+    def decorator(fn):
+        ROUTES_DELETE[path] = fn
+        return fn
+    return decorator
+
+
+class Handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, fmt, *args):
+        pass
+
+    def _json(self, code, obj):
+        body = json.dumps(obj, separators=(",", ":")).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Connection", "close")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _body(self):
+        length = int(self.headers.get("Content-Length", 0))
+        if length > 4_194_304:
+            return None
+        raw = self.rfile.read(length)
+        try:
+            return json.loads(raw) if raw else {}
+        except json.JSONDecodeError:
+            return None
+
+    def _parse(self):
+        parts = self.path.split("?", 1)
+        path = parts[0].rstrip("/")
+        params = {}
+        if len(parts) > 1:
+            for part in parts[1].split("&"):
+                if "=" in part:
+                    k, v = part.split("=", 1)
+                    params[k] = v
+        return path, params
+
+    def _dispatch(self, routes):
+        path, params = self._parse()
+        handler = routes.get(path)
+        if handler:
+            handler(self, path, params)
+        else:
+            # Check for pattern routes like /api/v1/pair/{host_id}
+            for rpath, rfn in routes.items():
+                if "{" in rpath:
+                    prefix = rpath.split("{")[0]
+                    if path.startswith(prefix):
+                        params["_path_param"] = path[len(prefix):]
+                        rfn(self, path, params)
+                        return
+            self._json(404, {"error": "not_found", "path": path})
+
+    def do_GET(self):
+        self._dispatch(ROUTES_GET)
+
+    def do_POST(self):
+        self._dispatch(ROUTES_POST)
+
+    def do_PUT(self):
+        self._dispatch(ROUTES_PUT)
+
+    def do_DELETE(self):
+        self._dispatch(ROUTES_DELETE)
+
+    def do_OPTIONS(self):
+        self.send_response(204)
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "GET,POST,PUT,DELETE,OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type,Authorization")
+        self.end_headers()
+
+
+# ── Route handlers ─────────────────────────────────────────────
+
+# -- Status --
+@route_get("/api/v1/status")
+def h_status(h, path, params):
+    uptime = time.time() - BOOT_TIME
+    h._json(200, {
+        "device_id": DEVICE_ID, "uptime_s": round(uptime, 1),
+        "paired_hosts": len(PAIRING.hosts), "epoch": STORE.epoch,
+        "vector_count": len(STORE.live_vectors()),
+        "store_bytes": STORE.status["store_bytes"],
+        "witness_depth": WITNESS.depth,
+        "version": VERSION,
+        "roles": ["custody", "optimizer", "delivery"],
+    })
+
+# -- Identity --
+@route_get("/api/v1/identity")
+def h_identity(h, path, params):
+    h._json(200, {
+        "device_id": DEVICE_ID, "public_key": DEVICE_PUB_KEY,
+        "algorithm": "ed25519", "firmware": VERSION,
+    })
+
+# -- Pairing --
+@route_post("/api/v1/pair")
+def h_pair(h, path, params):
+    body = h._body()
+    if not body:
+        h._json(400, {"error": "invalid_json"})
+        return
+    host_id = body.get("host_id", "")
+    pubkey = body.get("public_key", "")
+    if not host_id or not pubkey:
+        h._json(400, {"error": "host_id and public_key required"})
+        return
+    result = PAIRING.pair(host_id, pubkey)
+    if result:
+        WITNESS.append(0x05, hashlib.sha256(host_id.encode()).hexdigest())
+        h._json(200, {"paired": True, "host_id": host_id, "device_id": DEVICE_ID})
+    else:
+        h._json(403, {"error": "pairing_window_closed",
+                       "hint": "Press the pairing button on the seed"})
+
+@route_get("/api/v1/pair/status")
+def h_pair_status(h, path, params):
+    h._json(200, {
+        "paired_hosts": len(PAIRING.hosts),
+        "window_open": PAIRING.is_window_open(),
+        "window_remaining_s": max(0, round(PAIRING.pairing_window_end - time.time(), 1)),
+        "hosts": [{"host_id": p["host_id"], "paired_at": p["paired_at"]}
+                  for p in PAIRING.hosts],
+    })
+
+@route_delete("/api/v1/pair/{host_id}")
+def h_pair_revoke(h, path, params):
+    host_id = params.get("_path_param", "")
+    if PAIRING.revoke(host_id):
+        h._json(200, {"revoked": True, "host_id": host_id})
+    else:
+        h._json(404, {"error": "host_not_found", "host_id": host_id})
+
+# -- Store --
+@route_get("/api/v1/store/status")
+def h_store_status(h, path, params):
+    h._json(200, STORE.status)
+
+@route_post("/api/v1/store/ingest")
+def h_store_ingest(h, path, params):
+    body = h._body()
+    if not body:
+        h._json(400, {"error": "invalid_json"})
+        return
+    vectors = body.get("vectors", [])
+    parent_epoch = body.get("parent_epoch")
+    result = STORE.ingest(vectors, parent_epoch=parent_epoch)
+    code = 200 if result.get("accepted") else 409
+    h._json(code, result)
+
+@route_post("/api/v1/store/delete")
+def h_store_delete(h, path, params):
+    body = h._body()
+    if not body:
+        h._json(400, {"error": "invalid_json"})
+        return
+    ids = body.get("ids", [])
+    h._json(200, STORE.delete(ids))
+
+@route_post("/api/v1/store/query")
+def h_store_query(h, path, params):
+    body = h._body()
+    if not body:
+        h._json(400, {"error": "invalid_json"})
+        return
+    query_vec = body.get("vector")
+    if not isinstance(query_vec, list) or not query_vec:
+        h._json(400, {"error": "vector required"})
+        return
+    k = min(int(body.get("k", 5)), 100)
+    t0 = time.monotonic()
+    results = STORE.query(query_vec, k)
+    elapsed_ms = round((time.monotonic() - t0) * 1000, 2)
+    h._json(200, {"query_dim": len(query_vec), "k": k,
+                   "results": results, "searched": len(STORE.live_vectors()),
+                   "latency_ms": elapsed_ms})
+
+@route_get("/api/v1/store/sync")
+def h_store_sync_pull(h, path, params):
+    since = int(params.get("since", 0))
+    h._json(200, STORE.sync_pull(since))
+
+@route_post("/api/v1/store/sync")
+def h_store_sync_push(h, path, params):
+    body = h._body()
+    if not body:
+        h._json(400, {"error": "invalid_json"})
+        return
+    result = STORE.sync_push(body)
+    code = 200 if result.get("accepted") else 409
+    h._json(code, result)
+
+# -- Witness --
+@route_get("/api/v1/witness/chain")
+def h_witness_chain(h, path, params):
+    limit = int(params.get("limit", 20))
+    h._json(200, {
+        "head": WITNESS.head, "depth": WITNESS.depth,
+        "entries": WITNESS.entries[-limit:],
+    })
+
+@route_post("/api/v1/witness/verify")
+def h_witness_verify(h, path, params):
+    valid, msg = WITNESS.verify()
+    h._json(200, {"valid": valid, "message": msg, "depth": WITNESS.depth})
+
+# -- Profiles --
+@route_get("/api/v1/profiles")
+def h_profiles_list(h, path, params):
+    profiles_dir = os.path.join(STORE_DIR, "profiles")
+    profiles = []
+    if os.path.isdir(profiles_dir):
+        profiles = [f.replace(".json", "") for f in os.listdir(profiles_dir)
+                     if f.endswith(".json")]
+    h._json(200, {"profiles": profiles})
+
+@route_post("/api/v1/profiles")
+def h_profiles_create(h, path, params):
+    body = h._body()
+    if not body or "id" not in body:
+        h._json(400, {"error": "id required"})
+        return
+    pid = body["id"]
+    profiles_dir = os.path.join(STORE_DIR, "profiles")
+    os.makedirs(profiles_dir, exist_ok=True)
+    ppath = os.path.join(profiles_dir, f"{pid}.json")
+    _save_json(ppath, {"id": pid, "created": time.time(), "vectors": []})
+    h._json(201, {"created": True, "id": pid})
+
+# -- Custody --
+@route_get("/api/v1/custody/epoch")
+def h_custody_epoch(h, path, params):
+    h._json(200, {"epoch": STORE.epoch, "chain_head": WITNESS.head,
+                   "chain_depth": WITNESS.depth,
+                   "vector_count": len(STORE.live_vectors())})
+
+@route_post("/api/v1/custody/witness")
+def h_custody_witness(h, path, params):
+    body = h._body()
+    if not body or "payload" not in body:
+        h._json(400, {"error": "payload required"})
+        return
+    payload_hash = hashlib.sha256(
+        json.dumps(body["payload"], separators=(",", ":")).encode()
+    ).hexdigest()
+    witness_type = body.get("type", 0x02)
+    entry = WITNESS.append(witness_type, payload_hash)
+    h._json(200, {"witnessed": True, "entry": entry})
+
+@route_post("/api/v1/custody/sign")
+def h_custody_sign(h, path, params):
+    body = h._body()
+    if not body or "data" not in body:
+        h._json(400, {"error": "data required"})
+        return
+    data_hash = hashlib.sha256(
+        json.dumps(body["data"], separators=(",", ":")).encode()
+    ).hexdigest()
+    h._json(200, {"hash": data_hash, "algorithm": "sha256",
+                   "device_id": DEVICE_ID,
+                   "note": "Ed25519 signing requires Rust agent"})
+
+@route_post("/api/v1/custody/verify")
+def h_custody_verify(h, path, params):
+    valid, msg = WITNESS.verify()
+    h._json(200, {"valid": valid, "message": msg})
+
+@route_get("/api/v1/custody/attestation")
+def h_custody_attestation(h, path, params):
+    h._json(200, {
+        "device_id": DEVICE_ID, "epoch": STORE.epoch,
+        "chain_head": WITNESS.head, "chain_depth": WITNESS.depth,
+        "vector_count": len(STORE.live_vectors()),
+        "content_hash": STORE.status["content_hash"],
+        "timestamp": time.time(),
+    })
+
+# -- Optimize --
+@route_get("/api/v1/optimize/status")
+def h_optimize_status(h, path, params):
+    h._json(200, {
+        "background_running": True,
+        "interval_s": OPTIMIZATION_INTERVAL,
+        "stats": STORE._optimize_stats,
+        "vector_count": len(STORE.live_vectors()),
+        "dead_count": len(STORE.deleted_ids),
+    })
+
+@route_post("/api/v1/optimize/trigger")
+def h_optimize_trigger(h, path, params):
+    result = STORE.compact()
+    STORE._optimize_stats["last_run"] = time.time()
+    h._json(200, result)
+
+@route_get("/api/v1/optimize/metrics")
+def h_optimize_metrics(h, path, params):
+    h._json(200, STORE._optimize_stats)
+
+# -- Delivery --
+@route_get("/api/v1/delivery/image")
+def h_delivery_image(h, path, params):
+    img_path = "/opt/cognitum/gadget.img"
+    img_size = 0
+    try:
+        img_size = os.path.getsize(img_path)
+    except OSError:
+        pass
+    h._json(200, {"image_path": img_path, "image_size": img_size,
+                   "format": "FAT32", "read_only": True})
+
+# -- Delta --
+@route_get("/api/v1/delta/stream")
+def h_delta_stream(h, path, params):
+    h.send_response(200)
+    h.send_header("Content-Type", "text/event-stream")
+    h.send_header("Cache-Control", "no-cache")
+    h.send_header("Connection", "keep-alive")
+    h.send_header("Access-Control-Allow-Origin", "*")
+    h.end_headers()
+    q = queue.Queue(maxsize=100)
+    STORE.subscribe_sse(q)
+    try:
+        # Send initial state
+        init = f"event: init\ndata: {json.dumps({'epoch': STORE.epoch, 'vectors': len(STORE.live_vectors()), 'witness_depth': WITNESS.depth}, separators=(',', ':'))}\n\n"
+        h.wfile.write(init.encode())
+        h.wfile.flush()
+        while True:
+            try:
+                msg = q.get(timeout=15)
+                h.wfile.write(msg.encode())
+                h.wfile.flush()
+            except queue.Empty:
+                heartbeat = f"event: heartbeat\ndata: {json.dumps({'uptime_s': round(time.time() - BOOT_TIME, 1)}, separators=(',', ':'))}\n\n"
+                h.wfile.write(heartbeat.encode())
+                h.wfile.flush()
+    except (BrokenPipeError, ConnectionResetError):
+        pass
+    finally:
+        STORE.unsubscribe_sse(q)
+
+@route_get("/api/v1/delta/history")
+def h_delta_history(h, path, params):
+    h._json(200, {
+        "total_compaction_savings": STORE._optimize_stats.get("dead_reclaimed", 0),
+        "optimization_cycles": STORE._optimize_stats.get("compactions", 0),
+        "witness_chain_depth": WITNESS.depth,
+        "tier_distribution": {"hot": len(STORE.live_vectors()), "warm": 0, "cold": 0},
+        "last_optimization": STORE._optimize_stats.get("last_run", 0),
+    })
+
+# -- Demo --
+@route_get("/api/v1/demo/coherence")
+def h_demo_coherence(h, path, params):
+    live = STORE.live_vectors()
+    h._json(200, {
+        "vector_count": len(live),
+        "epoch": STORE.epoch,
+        "witness_depth": WITNESS.depth,
+        "chain_head": WITNESS.head,
+        "dead_ratio": len(STORE.deleted_ids) / max(len(STORE.vectors), 1),
+        "store_bytes": STORE.status["store_bytes"],
+    })
+
+@route_post("/api/v1/demo/ingest-sample")
+def h_demo_ingest_sample(h, path, params):
+    import random
+    sample_count = 100
+    dim = 8
+    vectors = []
+    for i in range(sample_count):
+        vec = [random.gauss(0, 1) for _ in range(dim)]
+        norm = math.sqrt(sum(x * x for x in vec))
+        vec = [x / norm for x in vec]
+        vectors.append({"data": vec, "metadata": {"source": "demo", "index": i}})
+    result = STORE.ingest(vectors)
+    h._json(200, result)
+
+
+# ── Main ───────────────────────────────────────────────────────
+
+def main():
+    os.makedirs(STORE_DIR, exist_ok=True)
+
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    try:
+        ctx.load_cert_chain(TLS_CERT, TLS_KEY)
+    except FileNotFoundError:
+        print(f"WARN: TLS cert not found at {TLS_CERT}, running without TLS",
+              file=sys.stderr)
+        ctx = None
+
+    server = HTTPServer((BIND_ADDR, BIND_PORT), Handler)
+    server.request_queue_size = 16
+    if ctx:
+        server.socket = ctx.wrap_socket(server.socket, server_side=True)
+
+    # Start background optimizer
+    opt_thread = threading.Thread(target=_optimizer_loop, args=(STORE,), daemon=True)
+    opt_thread.start()
+
+    proto = "https" if ctx else "http"
+    print(f"cognitum-agent v{VERSION} listening on {proto}://{BIND_ADDR}:{BIND_PORT}/",
+          file=sys.stderr)
+    print(f"  device_id:  {DEVICE_ID}", file=sys.stderr)
+    print(f"  store:      {VECTORS_PATH}", file=sys.stderr)
+    print(f"  witness:    depth={WITNESS.depth} head={WITNESS.head[:16]}...", file=sys.stderr)
+    print(f"  endpoints:  {len(ROUTES_GET)} GET, {len(ROUTES_POST)} POST, "
+          f"{len(ROUTES_PUT)} PUT, {len(ROUTES_DELETE)} DELETE", file=sys.stderr)
+    print(f"  optimizer:  every {OPTIMIZATION_INTERVAL}s", file=sys.stderr)
+
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\nshutting down", file=sys.stderr)
+        server.shutdown()
+
+
+if __name__ == "__main__":
+    main()

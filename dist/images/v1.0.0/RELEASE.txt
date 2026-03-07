@@ -1,0 +1,10 @@
+Cognitum Seed Release v1.0.0
+2026-02-23
+
+Image:    cognitum-seed-v1.0.0.img.gz
+Size:     ~1.1 GB (compressed)
+Note:     Raw image from live Pi — contains device identity and sample data.
+          NOT sanitized. Use for reference only, not for production cloning.
+
+To create a clean production image, use:
+  bash scripts/cognitum/create-release-image.sh --version 1.1.0

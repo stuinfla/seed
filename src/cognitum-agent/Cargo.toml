@@ -1,0 +1,47 @@
+[package]
+name = "cognitum-agent"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.77"
+authors = ["ruv <ruvnet@users.noreply.github.com>"]
+description = "Cognitum Seed Agent — RVF custody, optimization, and delivery for Pi Zero 2 W"
+license = "MIT"
+
+[[bin]]
+name = "cognitum-agent"
+path = "src/main.rs"
+
+[features]
+default = ["cognitive-container"]
+cognitive-container = ["dep:ruvector-cognitive-container"]
+# ADR-049: Formal verification via lean-agentic dependent type kernel.
+# Proof-gated mutations: no store write without a machine-checked proof term.
+verified-proofs = ["dep:ruvector-verified"]
+verified-full = ["verified-proofs", "ruvector-verified/all-proofs", "ruvector-verified/serde"]
+
+[dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+rand = "0.8"
+sha2 = "0.10"
+# ring for Ed25519 signature verification (firmware OTA).
+# Already a transitive dep via rustls — adding directly adds zero new code.
+ring = "0.17"
+# Use ring backend — pure asm, cross-compiles to ARM without cmake/C toolchain.
+# aws-lc-rs (rustls default) requires cmake + C cross-compiler and fails on armhf.
+rustls = { version = "0.23", default-features = false, features = ["logging", "ring", "std", "tls12"] }
+rustls-pemfile = "2"
+# Cognitive container — lightweight (serde+thiserror), cross-compiles to ARM cleanly.
+# Feature-gated so builds without the feature stay at baseline binary size.
+ruvector-cognitive-container = { version = "2.0", optional = true }
+# ADR-049: Formal verification with proof-carrying vector operations.
+# Pure Rust, no C deps — cross-compiles to ARM cleanly.
+ruvector-verified = { version = "0.1", optional = true, default-features = false }
+
+[dev-dependencies]
+tempfile = "3"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+# Release profile overrides are in workspace root Cargo.toml

@@ -1,0 +1,79 @@
+# Cognitum Seed -- systemd Service Unit
+# Manages the Cognitum agent daemon on the Pi Zero 2 W
+#
+# Reference: ADR-038 (Cognitum Seed Appliance Architecture)
+#
+# The Pi appliance is "the seed" -- the canonical source of truth for
+# identity, witness chains, root RVF store, and provenance. The local
+# computer is a compute node that derives from the seed.
+#
+# This service:
+#   1. Configures the USB composite gadget (mass storage + Ethernet)
+#   2. Sets up the USB Ethernet network interface
+#   3. Starts the Cognitum agent (TLS API on port 8443)
+
+[Unit]
+Description=Cognitum Seed Agent
+Documentation=https://github.com/ruvnet/ruvector-memopt
+After=network.target local-fs.target systemd-modules-load.service
+Wants=avahi-daemon.service
+ConditionPathExists=/opt/cognitum/cognitum-agent
+
+[Service]
+Type=simple
+
+# Pre-start: configure USB gadget and network
+# Gadget setup prefixed with - so failures are non-fatal (gadget may already
+# be bound from kernel modules loaded at boot)
+ExecStartPre=-/opt/cognitum/scripts/setup-gadget.sh
+ExecStartPre=-/opt/cognitum/scripts/setup-network.sh
+
+# Main agent process
+ExecStart=/opt/cognitum/cognitum-agent
+
+# Environment configuration
+Environment=RVF_STORE=/var/lib/cognitum/rvf-store
+Environment=BIND_ADDR=0.0.0.0
+Environment=BIND_PORT=8443
+Environment=LOG_LEVEL=info
+Environment=DEVICE_ID_FILE=/var/lib/cognitum/device-id
+Environment=DEVICE_KEY_FILE=/var/lib/cognitum/device-key.pub
+Environment=TLS_CERT_FILE=/var/lib/cognitum/tls/cert.pem
+Environment=TLS_KEY_FILE=/var/lib/cognitum/tls/key.pem
+
+# Restart policy
+Restart=on-failure
+RestartSec=5
+# Note: WatchdogSec removed — agent does not implement sd_notify(WATCHDOG=1).
+# The previous WatchdogSec=300 caused the agent to be killed every 5 minutes.
+
+# Resource limits
+LimitNOFILE=4096
+MemoryMax=128M
+
+# Security hardening
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+ProtectKernelTunables=no
+ProtectKernelModules=no
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+
+# Allow write access to required paths
+ReadWritePaths=/var/lib/cognitum
+ReadWritePaths=/var/log/cognitum
+ReadWritePaths=/sys/kernel/config/usb_gadget
+
+# Ensure /var/log/cognitum exists (survives tmpfs /var/log across reboots)
+LogsDirectory=cognitum
+
+# Logging
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=cognitum-agent
+
+[Install]
+WantedBy=multi-user.target

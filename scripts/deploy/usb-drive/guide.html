@@ -1,0 +1,2329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cognitum Seed - User Guide</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --font:'Segoe UI',system-ui,-apple-system,sans-serif;
+  --mono:'Cascadia Code','Fira Code',Consolas,monospace;
+  --bg:#0a0e1a;--bg2:#111627;--card:#171d30;--card-h:#1e2540;--border:#252d45;
+  --t1:#e0e4f0;--t2:#8890a8;--t3:#505872;
+  --cyan:#4ecdc4;--cyan-d:rgba(78,205,196,0.15);
+  --green:#6bcb77;--green-d:rgba(107,203,119,0.15);
+  --amber:#d4a574;--amber-d:rgba(212,165,116,0.15);
+  --red:#e06060;--red-d:rgba(224,96,96,0.15);
+  --purple:#a78bfa;--purple-d:rgba(167,139,250,0.15);
+  --r:10px;
+}
+html{scroll-behavior:smooth}
+body{font-family:var(--font);background:var(--bg);color:var(--t1);line-height:1.6}
+a{color:var(--cyan);text-decoration:none}
+a:hover{text-decoration:underline}
+code{font-family:var(--mono);font-size:13px;background:rgba(78,205,196,0.1);color:var(--cyan);padding:2px 7px;border-radius:4px}
+pre{font-family:var(--mono);font-size:12px;background:var(--bg2);color:var(--t1);padding:16px 20px;border-radius:var(--r);border:1px solid var(--border);overflow-x:auto;white-space:pre;line-height:1.7;margin:12px 0}
+pre .c{color:var(--t3)}
+pre .s{color:var(--green)}
+pre .k{color:var(--amber)}
+
+/* Layout */
+.top-bar{position:sticky;top:0;z-index:100;background:var(--bg2);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:0 24px;height:52px;backdrop-filter:blur(12px)}
+.brand{display:inline-flex;align-items:center;gap:10px}
+.brand-icon{width:32px;height:32px;background:var(--cyan-d);border-radius:8px;display:flex;align-items:center;justify-content:center}
+.brand-icon svg{width:20px;height:20px;stroke:var(--cyan);fill:none;stroke-width:2}
+.brand-text{font-size:12px;font-weight:500;letter-spacing:0.5px;color:var(--t2)}
+.brand-text b{color:var(--cyan);font-weight:600}
+.top-right{display:flex;align-items:center;gap:10px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--t3);transition:all 0.3s}
+.dot.on{background:var(--green);box-shadow:0 0 8px rgba(107,203,119,0.5)}
+.dot.off{background:var(--red);box-shadow:0 0 8px rgba(224,96,96,0.3)}
+.search-box{width:220px;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:5px 10px 5px 30px;color:var(--t1);font-family:var(--font);font-size:12px;outline:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23505872' stroke-width='2'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cline x1='21' y1='21' x2='16.65' y2='16.65'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:8px center}
+.search-box:focus{border-color:var(--cyan)}
+.page-wrap{display:grid;grid-template-columns:220px 1fr;min-height:calc(100vh - 52px)}
+
+/* Sidebar */
+.sidebar{background:var(--bg2);border-right:1px solid var(--border);padding:12px 0;position:sticky;top:52px;height:calc(100vh - 52px);overflow-y:auto}
+.nav-label{font-size:9px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;color:var(--t3);padding:12px 16px 4px}
+.nav-link{display:flex;align-items:center;gap:10px;padding:8px 16px;font-size:12px;color:var(--t2);cursor:pointer;transition:0.2s;border-left:3px solid transparent;text-decoration:none}
+.nav-link:hover{background:rgba(78,205,196,0.05);color:var(--t1);text-decoration:none}
+.nav-link.active{background:rgba(78,205,196,0.08);color:var(--cyan);border-left-color:var(--cyan);font-weight:500}
+
+/* Content */
+.content{padding:32px 40px 80px;max-width:900px}
+.section{margin-bottom:48px}
+.section:target{scroll-margin-top:80px}
+.section.hidden{display:none}
+h2{font-size:20px;font-weight:600;color:#fff;margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+h3{font-size:15px;font-weight:600;color:var(--t1);margin:20px 0 8px}
+h4{font-size:13px;font-weight:600;color:var(--t2);margin:16px 0 6px}
+p{font-size:14px;color:var(--t2);margin-bottom:12px}
+ul,ol{font-size:14px;color:var(--t2);margin:0 0 12px 20px}
+li{margin-bottom:4px}
+
+/* Welcome cards */
+.welcome-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:16px 0}
+.wcard{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:16px;transition:border-color 0.2s}
+.wcard:hover{border-color:var(--cyan)}
+.wcard-icon{width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;margin-bottom:10px;font-size:18px}
+.wcard-val{font-size:22px;font-weight:700;color:var(--cyan);margin-bottom:2px}
+.wcard h3{font-size:14px;color:#fff;margin:0 0 4px}
+.wcard p{font-size:12px;color:var(--t2);margin:0}
+
+/* Cards */
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:20px 24px;margin:12px 0}
+.card-row{display:flex;gap:12px;flex-wrap:wrap}
+.card-row .card{flex:1;min-width:200px}
+.card h4{margin:0 0 8px;text-transform:uppercase;letter-spacing:1px}
+.card .value{font-size:24px;font-weight:700;color:#fff}
+.card .value small{font-size:13px;color:var(--t2);font-weight:400}
+
+/* Live panel */
+.live-panel{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:20px 24px;margin:16px 0}
+.live-panel h4{font-size:11px;font-weight:600;color:var(--t3);text-transform:uppercase;letter-spacing:1.5px;margin-bottom:12px}
+.live-row{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid rgba(37,45,69,0.5);font-size:13px}
+.live-row:last-child{border-bottom:none}
+.live-row .lbl{color:var(--t2)}
+.live-row .val{color:var(--t1);font-family:var(--mono);font-weight:500}
+.live-row .val.good{color:var(--green)}
+.live-row .val.warn{color:var(--amber)}
+.live-row .val.bad{color:var(--red)}
+
+/* Table */
+table{width:100%;border-collapse:collapse;margin:12px 0;font-size:13px}
+th{text-align:left;padding:8px 12px;background:var(--bg2);color:var(--t2);font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:1px;border-bottom:1px solid var(--border)}
+td{padding:8px 12px;border-bottom:1px solid rgba(37,45,69,0.4);color:var(--t1)}
+td code{font-size:12px}
+tr:hover td{background:rgba(78,205,196,0.03)}
+
+/* Badge */
+.badge{display:inline-block;font-size:10px;font-weight:600;padding:2px 8px;border-radius:8px;letter-spacing:0.5px}
+.b-get{background:var(--cyan-d);color:var(--cyan)}
+.b-post{background:var(--green-d);color:var(--green)}
+.b-put{background:var(--amber-d);color:var(--amber)}
+.b-del{background:var(--red-d);color:var(--red)}
+.b-auth{background:var(--purple-d);color:var(--purple);margin-left:4px}
+
+/* Buttons */
+.btn{display:inline-block;font-size:13px;font-weight:600;padding:10px 24px;border-radius:var(--r);border:none;cursor:pointer;transition:all 0.2s;font-family:var(--font)}
+.btn-p{background:var(--cyan);color:#0a0e1a}
+.btn-p:hover{background:#3dbdb5;transform:translateY(-1px)}
+.btn-sm{padding:6px 14px;font-size:12px}
+.btn-s{background:var(--card);color:var(--t1);border:1px solid var(--border)}
+.btn-s:hover{background:var(--card-h);border-color:var(--cyan)}
+.btn-d{background:var(--red-d);color:var(--red);border:1px solid rgba(224,96,96,0.3)}
+.btn-d:hover{background:rgba(224,96,96,0.25)}
+.btn-g{background:var(--green-d);color:var(--green);border:1px solid rgba(107,203,119,0.3)}
+.btn-g:hover{background:rgba(107,203,119,0.25)}
+
+/* Form controls */
+.ctrl{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+.ctrl label{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:1px;color:var(--t3)}
+.ctrl input,.ctrl select,.ctrl textarea{background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:8px 12px;color:var(--t1);font-family:var(--mono);font-size:13px;outline:none;transition:border-color 0.2s}
+.ctrl input:focus,.ctrl select:focus,.ctrl textarea:focus{border-color:var(--cyan)}
+.ctrl textarea{min-height:80px;resize:vertical}
+.ctrl-row{display:flex;gap:12px;flex-wrap:wrap}
+.ctrl-row .ctrl{flex:1;min-width:140px}
+.ctrl .hint{font-size:11px;color:var(--t3);margin-top:2px}
+
+/* Drop zone */
+.dropzone{border:2px dashed var(--border);border-radius:var(--r);padding:32px;text-align:center;transition:all 0.2s;cursor:pointer}
+.dropzone:hover,.dropzone.dragover{border-color:var(--cyan);background:var(--cyan-d)}
+.dropzone svg{margin:0 auto 12px;display:block}
+.dropzone p{font-size:14px;color:var(--t2);margin:0}
+.dropzone .sub{font-size:12px;color:var(--t3);margin-top:4px}
+
+/* Progress bar */
+.progress-wrap{background:var(--bg2);border-radius:4px;height:6px;margin:8px 0;overflow:hidden}
+.progress-bar{height:100%;background:var(--cyan);border-radius:4px;transition:width 0.3s;width:0%}
+
+/* Action grid */
+.action-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:12px 0}
+.action-btn{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:14px 16px;cursor:pointer;transition:all 0.2s;text-align:left}
+.action-btn:hover{border-color:var(--cyan);background:var(--card-h)}
+.action-btn h4{font-size:13px;font-weight:600;color:var(--t1);margin:0 0 4px}
+.action-btn p{font-size:11px;color:var(--t3);margin:0}
+.action-btn.running{border-color:var(--amber);opacity:0.7;pointer-events:none}
+
+/* Config panels */
+.cfg-panel{background:var(--card);border:1px solid var(--border);border-radius:var(--r);margin:12px 0;overflow:hidden}
+.cfg-header{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:var(--bg2);border-bottom:1px solid var(--border);cursor:pointer}
+.cfg-header h4{font-size:12px;font-weight:600;color:var(--t2);margin:0;text-transform:uppercase;letter-spacing:1px}
+.cfg-header .cfg-status{font-size:11px;color:var(--t3);font-family:var(--mono)}
+.cfg-body{padding:16px;display:none}
+.cfg-body.open{display:block}
+.cfg-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:12px;padding-top:12px;border-top:1px solid var(--border)}
+
+/* Tabs */
+.tabs{display:flex;border-bottom:1px solid var(--border);margin-bottom:16px}
+.tab{padding:8px 16px;font-size:12px;font-weight:600;color:var(--t3);cursor:pointer;border-bottom:2px solid transparent;transition:0.2s}
+.tab:hover{color:var(--t2)}
+.tab.active{color:var(--cyan);border-bottom-color:var(--cyan)}
+.tab-content{display:none}
+.tab-content.active{display:block}
+
+/* Try-it */
+.try{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);margin:12px 0;overflow:hidden}
+.try-h{display:flex;align-items:center;justify-content:space-between;padding:10px 16px;background:var(--card);border-bottom:1px solid var(--border);cursor:pointer}
+.try-h span{font-size:12px;font-weight:600;color:var(--t2)}
+.try-b{padding:16px;display:none}
+.try-b.open{display:block}
+.try-out{background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:12px 16px;margin-top:10px;font-family:var(--mono);font-size:12px;color:var(--green);max-height:300px;overflow-y:auto;white-space:pre-wrap;min-height:60px}
+.try-out.loading{color:var(--t3)}
+.try-out.error{color:var(--red)}
+
+/* Tip box */
+.tip{background:var(--cyan-d);border:1px solid rgba(78,205,196,0.25);border-radius:var(--r);padding:12px 16px;margin:12px 0;font-size:13px;color:var(--t1)}
+.tip strong{color:var(--cyan)}
+.warn{background:var(--amber-d);border:1px solid rgba(212,165,116,0.25);border-radius:var(--r);padding:12px 16px;margin:12px 0;font-size:13px;color:var(--t1)}
+.warn strong{color:var(--amber)}
+
+/* Steps */
+.steps{counter-reset:step;list-style:none;margin:12px 0 12px 0;padding:0}
+.steps li{counter-increment:step;padding:8px 0 8px 36px;position:relative;font-size:14px;color:var(--t2)}
+.steps li::before{content:counter(step);position:absolute;left:0;top:8px;width:24px;height:24px;background:var(--cyan-d);color:var(--cyan);border-radius:50%;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center}
+
+/* Responsive */
+@media(max-width:768px){
+  .page-wrap{grid-template-columns:1fr}
+  .sidebar{display:none}
+  .content{padding:20px 16px 60px}
+  .card-row{flex-direction:column}
+  .top-bar{padding:0 12px}
+  .welcome-cards{grid-template-columns:1fr 1fr}
+  .search-box{width:140px}
+}
+</style>
+</head>
+<body>
+
+<div class="top-bar">
+  <div class="brand">
+    <div class="brand-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4M4.93 4.93l2.83 2.83m8.48 8.48l2.83 2.83M4.93 19.07l2.83-2.83m8.48-8.48l2.83-2.83"/></svg></div>
+    <span class="brand-text"><b>Cognitum</b> Seed &mdash; User Guide</span>
+  </div>
+  <div class="top-right">
+    <input class="search-box" id="searchBox" type="text" placeholder="Search guide..." onkeyup="filterSections()">
+    <span id="authStatus" style="font-size:11px;margin-right:4px"></span>
+    <button id="pairBtn" onclick="doPair()" style="background:var(--cyan);color:var(--bg);border:none;border-radius:6px;padding:4px 10px;font-size:11px;font-weight:600;cursor:pointer;display:none">Pair</button>
+    <span class="dot" id="statusDot"></span>
+    <span id="statusText" style="font-size:12px;color:var(--t2)">Not connected</span>
+    <input id="baseInput" type="text" placeholder="192.168.1.x:8443" style="width:170px;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:5px 10px;color:var(--t1);font-family:var(--mono);font-size:11px;outline:none">
+    <button onclick="connectTo()" style="background:var(--cyan);color:var(--bg);border:none;border-radius:6px;padding:5px 12px;font-size:11px;font-weight:600;cursor:pointer">Connect</button>
+  </div>
+</div>
+
+<div class="page-wrap">
+<nav class="sidebar">
+  <div class="nav-label">Getting Started</div>
+  <a href="#welcome" class="nav-link active" onclick="setActive(this)">Welcome</a>
+  <a href="#quickstart" class="nav-link" onclick="setActive(this)">Quick Start</a>
+  <a href="#connect" class="nav-link" onclick="setActive(this)">Connect</a>
+  <a href="#pairing" class="nav-link" onclick="setActive(this)">Pairing</a>
+
+  <div class="nav-label">Core Concepts</div>
+  <a href="#rvf" class="nav-link" onclick="setActive(this)">RVF Format</a>
+  <a href="#vectors" class="nav-link" onclick="setActive(this)">Vector Store</a>
+  <a href="#witness" class="nav-link" onclick="setActive(this)">Witness Chain</a>
+  <a href="#custody" class="nav-link" onclick="setActive(this)">Custody &amp; Signing</a>
+
+  <div class="nav-label">Subsystems</div>
+  <a href="#mcp" class="nav-link" onclick="setActive(this)">MCP Proxy</a>
+  <a href="#sensors" class="nav-link" onclick="setActive(this)">Sensors</a>
+  <a href="#thermal" class="nav-link" onclick="setActive(this)">Thermal Governor</a>
+  <a href="#temporal" class="nav-link" onclick="setActive(this)">Temporal Coherence</a>
+  <a href="#cognitive" class="nav-link" onclick="setActive(this)">Cognitive Container</a>
+  <a href="#import-export" class="nav-link" onclick="setActive(this)">Import / Export</a>
+
+  <div class="nav-label">How-To Guides</div>
+  <a href="#howto-ingest" class="nav-link" onclick="setActive(this)">Ingest Vectors</a>
+  <a href="#howto-dimension" class="nav-link" onclick="setActive(this)">Change Dimension</a>
+  <a href="#howto-sensors" class="nav-link" onclick="setActive(this)">Add Real Sensors</a>
+  <a href="#howto-reflex" class="nav-link" onclick="setActive(this)">Configure Reflex Rules</a>
+  <a href="#howto-characterize" class="nav-link" onclick="setActive(this)">Silicon Characterize</a>
+  <a href="#howto-backup" class="nav-link" onclick="setActive(this)">Export &amp; Backup</a>
+
+  <div class="nav-label">API Reference</div>
+  <a href="#api-core" class="nav-link" onclick="setActive(this)">Core (30)</a>
+  <a href="#api-store" class="nav-link" onclick="setActive(this)">Store v2 (9)</a>
+  <a href="#api-sensor" class="nav-link" onclick="setActive(this)">Sensor (17)</a>
+  <a href="#api-thermal" class="nav-link" onclick="setActive(this)">Thermal (13)</a>
+  <a href="#api-coherence" class="nav-link" onclick="setActive(this)">Coherence (5)</a>
+  <a href="#api-cognitive" class="nav-link" onclick="setActive(this)">Cognitive (7)</a>
+  <a href="#api-import" class="nav-link" onclick="setActive(this)">Import/Export (3)</a>
+  <a href="#api-security" class="nav-link" onclick="setActive(this)">Security (5)</a>
+  <a href="#api-sync" class="nav-link" onclick="setActive(this)">Sync &amp; Swarm (10)</a>
+  <a href="#api-mcp" class="nav-link" onclick="setActive(this)">MCP Proxy (12)</a>
+  <a href="#api-other" class="nav-link" onclick="setActive(this)">Other (2)</a>
+
+  <div class="nav-label">Tools</div>
+  <a href="#tools-transfer" class="nav-link" onclick="setActive(this)">File Transfer</a>
+  <a href="#tools-store" class="nav-link" onclick="setActive(this)">Store Operations</a>
+  <a href="#tools-config" class="nav-link" onclick="setActive(this)">Configuration</a>
+  <a href="#tools-device" class="nav-link" onclick="setActive(this)">Device Management</a>
+
+  <div class="nav-label">Administration</div>
+  <a href="#hardware" class="nav-link" onclick="setActive(this)">Hardware</a>
+  <a href="#security" class="nav-link" onclick="setActive(this)">Security</a>
+  <a href="#file-transfer" class="nav-link" onclick="setActive(this)">File Transfer</a>
+  <a href="#wifi-setup" class="nav-link" onclick="setActive(this)">WiFi Setup</a>
+  <a href="#updates" class="nav-link" onclick="setActive(this)">Updates</a>
+  <a href="#troubleshoot" class="nav-link" onclick="setActive(this)">Troubleshooting</a>
+</nav>
+
+<main class="content">
+
+<!-- ── Welcome ──────────────────────────────────────────────── -->
+<section class="section" id="welcome">
+<h2>Welcome</h2>
+<p>Cognitum Seed is a portable edge intelligence appliance. It provides an on-device vector store in RVF binary format, real-time sensor processing with drift detection, thermal-aware DVFS management, cryptographic custody with Ed25519 signing, and a cognitive container for spectral graph analysis &mdash; all accessible through 90 HTTPS API endpoints with per-client bearer token authentication.</p>
+
+<div class="welcome-cards" id="liveCards">
+  <div class="wcard"><div class="wcard-icon" style="background:var(--green-d)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></div><div class="wcard-val" id="cardVectors">&mdash;</div><h3>Live Vectors</h3><p>In the RVF store</p></div>
+  <div class="wcard"><div class="wcard-icon" style="background:var(--cyan-d)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--cyan)" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div><div class="wcard-val" id="cardEpoch">&mdash;</div><h3>Epoch</h3><p>Witness chain entries</p></div>
+  <div class="wcard"><div class="wcard-icon" style="background:var(--amber-d)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--amber)" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></div><div class="wcard-val" id="cardUptime">&mdash;</div><h3>Uptime</h3><p>Since last boot</p></div>
+  <div class="wcard"><div class="wcard-icon" style="background:var(--purple-d)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--purple)" stroke-width="2"><path d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 002 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0022 16z"/></svg></div><div class="wcard-val" id="cardTemp">&mdash;</div><h3>Temperature</h3><p>SoC thermal zone</p></div>
+</div>
+
+<div class="live-panel" id="liveStatus" style="display:none">
+  <h4>Live Device Status</h4>
+  <div class="live-row"><span class="lbl">Device ID</span><span class="val" id="lsDeviceId">&mdash;</span></div>
+  <div class="live-row"><span class="lbl">Dimension</span><span class="val" id="lsDimension">&mdash;</span></div>
+  <div class="live-row"><span class="lbl">Store Size</span><span class="val" id="lsStoreSize">&mdash;</span></div>
+  <div class="live-row"><span class="lbl">Paired</span><span class="val" id="lsPaired">&mdash;</span></div>
+  <div class="live-row"><span class="lbl">Frequency</span><span class="val" id="lsFreq">&mdash;</span></div>
+  <div class="live-row"><span class="lbl">Coherence</span><span class="val" id="lsCoherence">&mdash;</span></div>
+  <div class="live-row"><span class="lbl">Drift</span><span class="val" id="lsDrift">&mdash;</span></div>
+  <div class="live-row"><span class="lbl">Thermal Zone</span><span class="val" id="lsZone">&mdash;</span></div>
+</div>
+</section>
+
+<!-- ── Quick Start ──────────────────────────────────────────── -->
+<section class="section" id="quickstart">
+<h2>Quick Start (First 5 Minutes)</h2>
+<p>Get up and running with your Cognitum Seed in five steps.</p>
+
+<ol class="steps">
+  <li><strong>Plug in via USB data port</strong> (not the power port). Three interfaces appear: a <code>COGNITUM</code> USB drive, a USB Ethernet adapter, and mDNS at <code>cognitum.local</code>.</li>
+  <li><strong>Open the API Explorer</strong> at <code>https://169.254.42.1:8443/</code>. Accept the self-signed certificate when prompted. You'll see the live dashboard with vector count, epoch, and uptime.</li>
+  <li><strong>Pair your client</strong> to unlock write endpoints. Go to the <a href="#pairing">Pairing</a> section and click "Pair". This opens a pairing window, issues a bearer token, and saves it to your browser automatically.</li>
+  <li><strong>Ingest sample data</strong> to test the store. Click POST <code>/api/v1/demo/ingest-sample</code> &mdash; this adds 100 random 8-dim vectors. Then try a k-NN query with POST <code>/api/v1/store/query</code>.</li>
+  <li><strong>Explore endpoints</strong> &mdash; 100 endpoints cover vectors, sensors, thermal governor, temporal coherence, cognitive container, custody, and more. Read endpoints work without authentication; write endpoints require a bearer token.</li>
+</ol>
+
+<div class="try">
+  <div class="try-h" onclick="toggleTry(this)">
+    <span>Try it &mdash; Ingest 100 sample vectors</span>
+    <button class="btn btn-sm btn-p" onclick="event.stopPropagation();apiCall('/api/v1/demo/ingest-sample','demoOutput','POST')">Run</button>
+  </div>
+  <div class="try-b">
+    <pre>curl -sk -X POST https://169.254.42.1:8443/api/v1/demo/ingest-sample</pre>
+    <div class="try-out" id="demoOutput">Click "Run" to ingest 100 sample vectors...</div>
+  </div>
+</div>
+</section>
+
+<!-- ── Connect ──────────────────────────────────────────────── -->
+<section class="section" id="connect">
+<h2>Connect to Your Seed</h2>
+<p>The Seed provides three connection methods. USB is primary (no network config required); WiFi is secondary for wireless access.</p>
+
+<h3>USB Connection (recommended)</h3>
+<p>Plug the Seed into your computer via the <strong>USB data port</strong> (not the power-only port). Three interfaces appear:</p>
+<table>
+  <tr><th>Interface</th><th>What You See</th><th>Use</th></tr>
+  <tr><td>USB Drive</td><td><code>COGNITUM</code> FAT32 drive</td><td>This guide + launchers</td></tr>
+  <tr><td>USB Ethernet</td><td>Network adapter (RNDIS / ECM)</td><td>API, SSH, SFTP at <code>169.254.42.1</code></td></tr>
+  <tr><td>mDNS</td><td><code>cognitum.local</code></td><td>Friendly hostname for SSH and API</td></tr>
+</table>
+
+<div class="try">
+  <div class="try-h" onclick="toggleTry(this)">
+    <span>Try it &mdash; Check device status</span>
+    <button class="btn btn-sm btn-p" onclick="event.stopPropagation();apiCall('/api/v1/status','statusOutput')">Run</button>
+  </div>
+  <div class="try-b open">
+    <pre>curl -sk https://169.254.42.1:8443/api/v1/status</pre>
+    <div class="try-out" id="statusOutput">Click "Run" to test connectivity...</div>
+  </div>
+</div>
+
+<h3>SSH Access</h3>
+<pre><span class="c"># Via USB</span>
+ssh genesis@169.254.42.1
+
+<span class="c"># Via mDNS</span>
+ssh genesis@cognitum.local
+
+<span class="c"># Via WiFi (if configured)</span>
+ssh genesis@192.168.1.x</pre>
+
+<h3>Cross-Platform Compatibility</h3>
+<table>
+  <tr><th>OS</th><th>USB Ethernet</th><th>USB Drive</th><th>mDNS</th></tr>
+  <tr><td>Windows 10/11</td><td>RNDIS (built-in)</td><td>Auto-detected</td><td>Built-in</td></tr>
+  <tr><td>macOS</td><td>CDC-ECM (built-in)</td><td>Auto-detected</td><td>Bonjour</td></tr>
+  <tr><td>Linux</td><td>CDC-ECM (built-in)</td><td>Auto-detected</td><td>avahi-daemon</td></tr>
+</table>
+</section>
+
+<!-- ── Pairing ──────────────────────────────────────────────── -->
+<section class="section" id="pairing">
+<h2>Pairing &amp; Authentication (ADR-048)</h2>
+<p>Pairing authorizes your client to use write endpoints (ingest, delete, config updates, OTA, actuator fire). Read-only endpoints work without pairing. Each client receives a unique <strong>bearer token</strong> during pairing that must be included in all write requests.</p>
+
+<h3>How It Works</h3>
+<ol class="steps">
+  <li><strong>Open pairing window</strong> &mdash; <code>POST /api/v1/pair/window</code> opens a 30-second window. This endpoint only accepts requests from the USB interface (localhost / 169.254.42.1).</li>
+  <li><strong>Pair</strong> &mdash; <code>POST /api/v1/pair</code> with <code>{"client_name":"my-laptop"}</code>. The server generates a 256-bit random token and returns it. The server stores only the SHA-256 hash of the token.</li>
+  <li><strong>Save the token</strong> &mdash; This guide saves it to <code>localStorage</code> automatically. CLI users must save the token manually; it is shown only once.</li>
+  <li><strong>Authenticate</strong> &mdash; Include <code>Authorization: Bearer &lt;token&gt;</code> on every write request. The guide does this automatically.</li>
+</ol>
+
+<div class="try">
+  <div class="try-h" onclick="toggleTry(this)">
+    <span>Try it &mdash; Pair your device</span>
+    <div style="display:flex;gap:6px">
+      <button class="btn btn-sm btn-p" onclick="event.stopPropagation();doPair()">Pair</button>
+      <button class="btn btn-sm btn-d" onclick="event.stopPropagation();doUnpair()">Unpair</button>
+    </div>
+  </div>
+  <div class="try-b">
+    <pre><span class="c"># Step 1: Open pairing window (USB IP only)</span>
+curl -sk -X POST https://169.254.42.1:8443/api/v1/pair/window
+
+<span class="c"># Step 2: Pair and receive token</span>
+curl -sk -X POST https://169.254.42.1:8443/api/v1/pair \
+  -H <span class="s">'Content-Type: application/json'</span> \
+  -d <span class="s">'{"client_name":"my-laptop"}'</span>
+
+<span class="c"># Step 3: Use token in subsequent requests</span>
+curl -sk -X POST https://169.254.42.1:8443/api/v1/store/ingest \
+  -H <span class="s">'Authorization: Bearer &lt;your-token&gt;'</span> \
+  -H <span class="s">'Content-Type: application/json'</span> \
+  -d <span class="s">'{"vectors":[[0,[0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8]]]}'</span></pre>
+    <div class="try-out" id="pairOutput">Click "Pair" to initiate pairing...</div>
+  </div>
+</div>
+
+<div class="tip"><strong>Tip:</strong> Once paired, all <span class="badge b-auth">AUTH</span> endpoints accept your bearer token. Each client has its own token &mdash; revoking one does not affect others. Tokens persist across reboots on the server side (<code>/var/lib/cognitum/clients.json</code>).</div>
+
+<div class="warn"><strong>Important:</strong> The token is shown only once at pairing time. If you lose it, you must unpair and re-pair from the USB interface. The guide saves it to <code>localStorage</code> automatically.</div>
+
+<h3>Paired Clients</h3>
+<p>View all clients currently paired with this Seed.</p>
+<div class="try">
+  <div class="try-h" onclick="toggleTry(this)">
+    <span>Try it &mdash; List paired clients</span>
+    <button class="btn btn-sm btn-p" onclick="event.stopPropagation();loadPairedClients()">List</button>
+  </div>
+  <div class="try-b">
+    <pre>curl -sk https://169.254.42.1:8443/api/v1/pair/clients</pre>
+    <div class="try-out" id="clientsOutput">Click "List" to see paired clients...</div>
+  </div>
+</div>
+</section>
+
+<!-- ── RVF Format ───────────────────────────────────────────── -->
+<section class="section" id="rvf">
+<h2>RVF Binary Format</h2>
+<p>The Seed stores all vectors in <strong>RVF</strong> (RuVector Format), a compact append-only binary format designed for embedded devices. RVF files are binary-compatible with the parent <code>ruvector</code> workspace &mdash; you can generate <code>.rvf</code> files on your workstation and import them into the Seed, or export the Seed's store for analysis on your computer.</p>
+
+<h3>File Structure</h3>
+<p>An RVF file is a sequential log of entries. Each entry has a fixed-size header followed by variable-length data:</p>
+<table>
+  <tr><th>Field</th><th>Size</th><th>Description</th></tr>
+  <tr><td>Entry type</td><td>1 byte</td><td><code>0x01</code> = vector, <code>0x02</code> = delete, <code>0x03</code> = witness, <code>0x04</code> = metadata-only</td></tr>
+  <tr><td>Vector ID</td><td>8 bytes</td><td>u64, content-addressed via SHA-256 truncation</td></tr>
+  <tr><td>Dimension</td><td>2 bytes</td><td>u16, number of f32 components (e.g. 8)</td></tr>
+  <tr><td>Vector data</td><td>dim * 4 bytes</td><td>f32 components in little-endian</td></tr>
+  <tr><td>Metadata</td><td>variable</td><td>Optional key-value pairs (field_id + typed value)</td></tr>
+</table>
+
+<h3>Key Properties</h3>
+<ul>
+  <li><strong>Append-only</strong> &mdash; deletions are tombstones, not erasures. The file grows monotonically until compaction.</li>
+  <li><strong>Content-addressed IDs</strong> &mdash; vector IDs are derived from SHA-256 of the vector data (truncated to u64). Duplicate vectors get the same ID automatically.</li>
+  <li><strong>Witness entries</strong> &mdash; every write appends a witness entry with a SHA-256 hash linking to the previous entry, forming a tamper-evident chain.</li>
+  <li><strong>Compaction</strong> &mdash; <code>POST /api/v1/store/compact</code> rewrites the file excluding deleted vectors, reclaiming disk space.</li>
+  <li><strong>Pre-computed norms</strong> &mdash; L2 norms are cached per vector to accelerate cosine similarity queries (dot product + 1 division instead of 2 square roots per candidate).</li>
+</ul>
+
+<h3>Storage Budget</h3>
+<table>
+  <tr><th>Vectors</th><th>Dimension</th><th>File Size</th><th>RSS Memory</th></tr>
+  <tr><td>1,000</td><td>8</td><td>~40 KB</td><td>~3 MB</td></tr>
+  <tr><td>20,000</td><td>8</td><td>~700 KB</td><td>~7.5 MB</td></tr>
+  <tr><td>100,000</td><td>8</td><td>~3.5 MB</td><td>~35 MB</td></tr>
+  <tr><td>20,000</td><td>128</td><td>~10 MB</td><td>~50 MB</td></tr>
+</table>
+<p>The Seed has 512 MB RAM. Keep total vectors * dimension * 4 bytes under ~100 MB to leave room for the sensor pipeline, kNN graph, and cognitive container.</p>
+</section>
+
+<!-- ── Vector Store ─────────────────────────────────────────── -->
+<section class="section" id="vectors">
+<h2>Vector Store</h2>
+<p>The store holds vectors in RVF format with content-addressed IDs. It supports k-nearest-neighbor queries using cosine similarity, batch ingest with deduplication, soft-delete with compaction, and a kNN graph for structural analysis.</p>
+
+<div class="card-row">
+  <div class="card"><h4>Query</h4><div class="value">85 <small>ms</small></div><p style="font-size:12px;color:var(--t3)">k=10, 20k vectors on Pi (TLS)</p></div>
+  <div class="card"><h4>Ingest</h4><div class="value">84 <small>ms</small></div><p style="font-size:12px;color:var(--t3)">100 vectors per batch</p></div>
+  <div class="card"><h4>Startup</h4><div class="value">&lt;1 <small>s</small></div><p style="font-size:12px;color:var(--t3)">20k vector replay from disk</p></div>
+</div>
+
+<h3>k-NN Query</h3>
+<p>Query returns the <code>k</code> most similar vectors by cosine similarity. Uses a BinaryHeap with O(n log k) complexity and early distance pruning. Supports multiple distance metrics via the <code>metric</code> field: <code>cosine</code> (default), <code>l2</code>, or <code>dot</code>.</p>
+
+<div class="try">
+  <div class="try-h" onclick="toggleTry(this)">
+    <span>Try it &mdash; k-NN query</span>
+    <button class="btn btn-sm btn-p" onclick="event.stopPropagation();apiCall('/api/v1/store/query','queryOutput','POST',{vector:[0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8],k:5})">Query</button>
+  </div>
+  <div class="try-b">
+    <pre>curl -sk -X POST https://169.254.42.1:8443/api/v1/store/query \
+  -H <span class="s">'Content-Type: application/json'</span> \
+  -d <span class="s">'{"vector":[0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8],"k":5}'</span>
+
+<span class="c"># With metadata filter and metric</span>
+curl -sk -X POST https://169.254.42.1:8443/api/v1/store/query \
+  -d <span class="s">'{"vector":[0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8],"k":5,"metric":"l2","filter":{"field_id":0,"op":"eq","value":"sensor"}}'</span></pre>
+    <div class="try-out" id="queryOutput">Click "Query" to search...</div>
+  </div>
+</div>
+
+<h3>kNN Graph</h3>
+<p>The optimizer loop rebuilds a k=16 nearest-neighbor graph every 10 seconds (when changes are detected). The graph drives boundary analysis (Stoer-Wagner min-cut) which produces a fragility score from 0.0 (solid) to 1.0 (fragile). Fragility directly controls the thermal governor's demand level.</p>
+
+<div class="try">
+  <div class="try-h" onclick="toggleTry(this)">
+    <span>Try it &mdash; Boundary analysis</span>
+    <button class="btn btn-sm btn-p" onclick="event.stopPropagation();apiCall('/api/v1/boundary','boundaryOutput')">Get</button>
+  </div>
+  <div class="try-b">
+    <div class="try-out" id="boundaryOutput">Click "Get" to fetch boundary report...</div>
+  </div>
+</div>
+</section>
+
+<!-- ── Witness Chain ────────────────────────────────────────── -->
+<section class="section" id="witness">
+<h2>Witness Chain</h2>
+<p>Every write operation (ingest, delete, compact) appends a tamper-evident entry to the witness chain. Each entry contains a SHA-256 hash that links to the previous entry, forming a cryptographic audit trail. If any historical entry is modified, the chain verification fails at the tampered link.</p>
+
+<h3>What Gets Witnessed</h3>
+<table>
+  <tr><th>Operation</th><th>Witness Entry Contains</th></tr>
+  <tr><td>Ingest</td><td>Vector IDs added, epoch, timestamp</td></tr>
+  <tr><td>Delete</td><td>Vector IDs removed, epoch</td></tr>
+  <tr><td>Compact</td><td>Bytes reclaimed, vectors surviving</td></tr>
+  <tr><td>Manual witness</td><td>Custom event string</td></tr>
+</table>
+
+<div class="try">
+  <div class="try-h" onclick="toggleTry(this)">
+    <span>Try it &mdash; Verify chain integrity</span>
+    <button class="btn btn-sm btn-p" onclick="event.stopPropagation();apiCall('/api/v1/witness/verify','witnessOutput','POST')">Verify</button>
+  </div>
+  <div class="try-b">
+    <pre>curl -sk -X POST https://169.254.42.1:8443/api/v1/witness/verify</pre>
+    <div class="try-out" id="witnessOutput">Click "Verify" to check chain integrity...</div>
+  </div>
+</div>
+</section>
+
+<!-- ── Custody ──────────────────────────────────────────────── -->
+<section class="section" id="custody">
+<h2>Custody &amp; Ed25519 Signing</h2>
+<p>Each Seed has a unique Ed25519 keypair derived from its device ID. The private key never leaves the device. You can sign arbitrary data and verify signatures, enabling cryptographic proof that data originated from a specific Seed.</p>
+
+<h3>Signing Workflow</h3>
+<ol class="steps">
+  <li><strong>Sign data</strong> with <code>POST /api/v1/custody/sign</code> &mdash; returns hex-encoded Ed25519 signature + public key.</li>
+  <li><strong>Verify</strong> with <code>POST /api/v1/custody/verify</code> &mdash; pass the data, signature, and optionally a public key. Uses the device's own key if omitted.</li>
+  <li><strong>Attestation</strong> with <code>GET /api/v1/custody/attestation</code> &mdash; returns a signed attestation proving the device booted with its identity, including epoch, vector count, and witness head.</li>
+</ol>
+
+<div class="try">
+  <div class="try-h" onclick="toggleTry(this)">
+    <span>Try it &mdash; Sign and verify</span>
+    <button class="btn btn-sm btn-p" onclick="event.stopPropagation();apiCall('/api/v1/custody/sign','signOutput','POST',{data:'hello world'})">Sign</button>
+  </div>
+  <div class="try-b">
+    <pre>curl -sk -X POST https://169.254.42.1:8443/api/v1/custody/sign \
+  -H <span class="s">'Content-Type: application/json'</span> -d <span class="s">'{"data":"hello world"}'</span></pre>
+    <div class="try-out" id="signOutput">Click "Sign" to sign data...</div>
+  </div>
+</div>
+</section>
+
+<!-- ── MCP Proxy ────────────────────────────────────────────── -->
+<section class="section" id="mcp">
+<h2>MCP Proxy (ADR-047)</h2>
+<p>The <strong>Model Context Protocol</strong> proxy exposes the Seed's capabilities to AI assistants (Claude, GPT, etc.) via JSON-RPC 2.0 over Streamable HTTP on <strong>port 8444</strong>. 12 tools across 6 groups, 4 resources, 3 guided prompts, and a default-deny policy engine.</p>
+
+<h3>Architecture</h3>
+<div class="card-row">
+  <div class="card"><h4 style="color:var(--cyan)">Transport</h4><p>Streamable HTTP at <code>/mcp</code> on port 8444. POST for JSON-RPC, GET for SSE (planned), OPTIONS for CORS. DNS rebinding protection via Origin validation.</p></div>
+  <div class="card"><h4 style="color:var(--green)">Policy Engine</h4><p>Default-deny with group-based access: <code>Observe</code> + <code>Memory</code> granted by default. <code>Rvf</code>, <code>Gpio</code>, <code>Swarm</code> require explicit grant. Policy hash in witness chain.</p></div>
+  <div class="card"><h4 style="color:var(--amber)">Witness Binding</h4><p>Every tool call that modifies state records a witness entry. Responses include witness pointers for auditability.</p></div>
+</div>
+
+<h3>Tool Groups</h3>
+<table>
+  <tr><th>Group</th><th>Tools</th><th>Default</th></tr>
+  <tr><td><code>Observe</code></td><td>seed.status.get, seed.policy.get, seed.witness.get</td><td><span style="color:var(--green)">Allowed</span></td></tr>
+  <tr><td><code>Memory</code></td><td>seed.memory.query, seed.memory.upsert</td><td><span style="color:var(--green)">Allowed</span></td></tr>
+  <tr><td><code>Rvf</code></td><td>seed.rvf.container.list, seed.rvf.kernel.list, seed.rvf.kernel.call</td><td><span style="color:var(--red)">Denied</span></td></tr>
+  <tr><td><code>Gpio</code></td><td>seed.gpio.read, seed.gpio.write</td><td><span style="color:var(--red)">Denied</span></td></tr>
+  <tr><td><code>Swarm</code></td><td>seed.swarm.status, seed.swarm.peers.list</td><td><span style="color:var(--red)">Denied</span></td></tr>
+</table>
+
+<h3>Connection Flow</h3>
+<pre><span class="c"># 1. Initialize the MCP session</span>
+curl -s -X POST http://169.254.42.1:8444/mcp \
+  -H <span class="s">"Content-Type: application/json"</span> \
+  -d <span class="s">'{"jsonrpc":"2.0","method":"initialize","id":1,"params":{"protocolVersion":"2025-11-25","clientInfo":{"name":"my-client","version":"1.0"}}}'</span>
+
+<span class="c"># 2. Send initialized notification</span>
+curl -s -X POST http://169.254.42.1:8444/mcp \
+  -H <span class="s">"Content-Type: application/json"</span> \
+  -d <span class="s">'{"jsonrpc":"2.0","method":"notifications/initialized"}'</span>
+
+<span class="c"># 3. List available tools</span>
+curl -s -X POST http://169.254.42.1:8444/mcp \
+  -H <span class="s">"Content-Type: application/json"</span> \
+  -d <span class="s">'{"jsonrpc":"2.0","method":"tools/list","id":2,"params":{}}'</span>
+
+<span class="c"># 4. Call a tool</span>
+curl -s -X POST http://169.254.42.1:8444/mcp \
+  -H <span class="s">"Content-Type: application/json"</span> \
+  -d <span class="s">'{"jsonrpc":"2.0","method":"tools/call","id":3,"params":{"name":"seed.status.get","arguments":{}}}'</span></pre>
+
+<h3>Try It &mdash; MCP Initialize + Status</h3>
+<div class="card" style="border-color:var(--cyan)">
+  <button class="try-btn" onclick="tryMcpInit()">Initialize &amp; Get Status</button>
+  <div class="try-out" id="mcpOutput">Click "Initialize &amp; Get Status" to test MCP...</div>
+</div>
+
+<h3>Try It &mdash; MCP Tools List</h3>
+<div class="card" style="border-color:var(--cyan)">
+  <button class="try-btn" onclick="tryMcpToolsList()">List Tools</button>
+  <div class="try-out" id="mcpToolsOutput">Click "List Tools" to see all 12 MCP tools...</div>
+</div>
+
+<h3>Try It &mdash; MCP Query Vectors</h3>
+<div class="card" style="border-color:var(--cyan)">
+  <button class="try-btn" onclick="tryMcpQuery()">Query (k=5)</button>
+  <div class="try-out" id="mcpQueryOutput">Click "Query" to search vectors via MCP...</div>
+</div>
+
+<h3>Resources &amp; Prompts</h3>
+<p><strong>Resources</strong> (read via <code>resources/read</code>):</p>
+<table>
+  <tr><th>URI Pattern</th><th>Description</th></tr>
+  <tr><td><code>seed://{deviceId}/status</code></td><td>Real-time device status and metrics</td></tr>
+  <tr><td><code>rvf://{deviceId}/store</code></td><td>Vector store epoch, vectors, dimension</td></tr>
+  <tr><td><code>witness://{deviceId}/chain</code></td><td>Witness chain head hash and depth</td></tr>
+  <tr><td><code>telemetry://{deviceId}/thermal</code></td><td>Thermal governor state</td></tr>
+</table>
+
+<p><strong>Prompts</strong> (expand via <code>prompts/get</code>):</p>
+<table>
+  <tr><th>Prompt</th><th>Arguments</th><th>Description</th></tr>
+  <tr><td><code>seed_diagnose</code></td><td>(none)</td><td>Guided health diagnosis: status, witness, thermal, store</td></tr>
+  <tr><td><code>seed_safe_gpio_setup</code></td><td>pin, direction</td><td>Safe GPIO pin configuration with policy check</td></tr>
+  <tr><td><code>seed_run_kernel</code></td><td>kernelId</td><td>Run an RVF kernel with safety checks and witness verification</td></tr>
+</table>
+
+<h3>Batch Requests</h3>
+<p>Send multiple JSON-RPC calls in a single HTTP POST as a JSON array. Notifications (no <code>id</code>) return HTTP 202.</p>
+<pre><span class="c"># Batch: initialize + list tools in one request</span>
+curl -s -X POST http://169.254.42.1:8444/mcp \
+  -H <span class="s">"Content-Type: application/json"</span> \
+  -d <span class="s">'[
+  {"jsonrpc":"2.0","method":"initialize","id":1,"params":{"protocolVersion":"2025-11-25","clientInfo":{"name":"test"}}},
+  {"jsonrpc":"2.0","method":"notifications/initialized"},
+  {"jsonrpc":"2.0","method":"tools/list","id":2,"params":{}}
+]'</span></pre>
+</section>
+
+<!-- ── Sensors ──────────────────────────────────────────────── -->
+<section class="section" id="sensors">
+<h2>Sensor Subsystem (ADR-041)</h2>
+<p>The sensor loop samples 6 channels at 10 Hz, producing 45-dimensional embeddings. The pipeline flows: <strong>raw samples</strong> &rarr; <strong>sliding window</strong> &rarr; <strong>feature extraction</strong> (5 stats per channel + pairwise cross-correlations) &rarr; <strong>HD gate</strong> (1024-bit hyperdimensional hash for anomaly screening) &rarr; <strong>drift detection</strong> (Page-Hinkley + ADWIN + Reservoir ESN) &rarr; <strong>reflex arc</strong> (sensor-to-actuator rules).</p>
+
+<h3>Embedding Dimensions</h3>
+<p>For C channels, the embedding has 5C + C*(C-1)/2 dimensions:</p>
+<table>
+  <tr><th>Component</th><th>Count (6 channels)</th><th>Description</th></tr>
+  <tr><td>Mean</td><td>6</td><td>Average value per channel</td></tr>
+  <tr><td>Std Dev</td><td>6</td><td>Variability per channel</td></tr>
+  <tr><td>Min</td><td>6</td><td>Minimum in window</td></tr>
+  <tr><td>Max</td><td>6</td><td>Maximum in window</td></tr>
+  <tr><td>Slope</td><td>6</td><td>Trend direction per channel</td></tr>
+  <tr><td>Cross-correlations</td><td>15</td><td>All C*(C-1)/2 pairwise correlations</td></tr>
+  <tr><td><strong>Total</strong></td><td><strong>45</strong></td><td></td></tr>
+</table>
+
+<h3>Drift Detection</h3>
+<p>Three independent detectors run simultaneously. An alarm fires when any detector triggers:</p>
+<table>
+  <tr><th>Detector</th><th>What It Detects</th><th>Speed</th></tr>
+  <tr><td>Page-Hinkley</td><td>Mean shift (gradual)</td><td>Slow, stable</td></tr>
+  <tr><td>ADWIN</td><td>Distribution change</td><td>Adaptive window</td></tr>
+  <tr><td>Reservoir ESN</td><td>Nonlinear drift (64 neurons)</td><td>Fast, sensitive</td></tr>
+</table>
+
+<div class="try">
+  <div class="try-h" onclick="toggleTry(this)">
+    <span>Try it &mdash; Live sensor readings</span>
+    <button class="btn btn-sm btn-p" onclick="event.stopPropagation();apiCall('/api/v1/sensor/stream','streamOutput')">Get</button>
+  </div>
+  <div class="try-b">
+    <div class="try-out" id="streamOutput">Click "Get" to fetch sensor readings...</div>
+  </div>
+</div>
+
+<h3>Available Drivers</h3>
+<table>
+  <tr><th>Driver</th><th>Channels</th><th>Interface</th><th>Notes</th></tr>
+  <tr><td><code>synthetic</code></td><td>6 virtual</td><td>Software</td><td>Default, always available, sine + noise</td></tr>
+  <tr><td><code>bme280</code></td><td>Temp, humidity, pressure</td><td>I2C (0x76/0x77)</td><td>Requires physical sensor on GPIO 2/3</td></tr>
+  <tr><td><code>i2c_adc</code></td><td>4 analog</td><td>I2C</td><td>ADS1115 or similar ADC</td></tr>
+  <tr><td><code>spi_adc</code></td><td>8 analog</td><td>SPI</td><td>MCP3008 or similar</td></tr>
+  <tr><td><code>gpio_digital</code></td><td>N digital pins</td><td>GPIO</td><td>Reed switch, button, PIR</td></tr>
+  <tr><td><code>uart_coprocessor</code></td><td>Variable</td><td>UART</td><td>External MCU forwarding data</td></tr>
+</table>
+</section>
+
+<!-- ── Thermal ──────────────────────────────────────────────── -->
+<section class="section" id="thermal">
+<h2>Thermal Governor (ADR-043)</h2>
+<p>A 1 Hz DVFS governor manages CPU frequency across 4 steps based on SoC temperature, workload demand, and per-chip silicon characterization. The governor runs a 5-step decision pipeline every tick:</p>
+<ol>
+  <li><strong>Firmware veto</strong> &mdash; check for hardware throttle flags</li>
+  <li><strong>Thermal ceiling</strong> &mdash; cap frequency based on temperature zone</li>
+  <li><strong>Predictive preemption</strong> &mdash; if temperature derivative is rising fast, step down early</li>
+  <li><strong>Demand target</strong> &mdash; set frequency based on workload (fragility score, query rate)</li>
+  <li><strong>Turbo management</strong> &mdash; burst scheduler with cooldown</li>
+</ol>
+
+<h3>Thermal Zones</h3>
+<table>
+  <tr><th>Zone</th><th>Range</th><th>Governor Action</th></tr>
+  <tr><td style="color:var(--cyan)">Cool</td><td>&lt; 55&deg;C</td><td>Normal operation, all frequencies allowed</td></tr>
+  <tr><td style="color:var(--amber)">Warm</td><td>55&ndash;70&deg;C</td><td>Caution, step down if temperature rising fast</td></tr>
+  <tr><td style="color:var(--red)">Hot</td><td>70&ndash;78&deg;C</td><td>Capped at stock (1000 MHz), no boost</td></tr>
+  <tr><td style="color:#ff4444">Critical</td><td>&ge; 78&deg;C</td><td>Emergency drop to 600 MHz</td></tr>
+</table>
+<p>Zones use 3&deg;C hysteresis to prevent oscillation at boundaries.</p>
+
+<h3>Frequency Steps</h3>
+<table>
+  <tr><th>Step</th><th>Frequency</th><th>Demand Level</th></tr>
+  <tr><td>0</td><td>600 MHz</td><td>Idle &mdash; no active queries or ingestion</td></tr>
+  <tr><td>1</td><td>1000 MHz</td><td>Background &mdash; optimizer running, light load</td></tr>
+  <tr><td>2</td><td>1200 MHz</td><td>Boost &mdash; active queries or boundary analysis</td></tr>
+  <tr><td>3</td><td>1300 MHz</td><td>TurboBurst &mdash; time-limited, kNN rebuild or characterization</td></tr>
+</table>
+
+<div class="try">
+  <div class="try-h" onclick="toggleTry(this)">
+    <span>Try it &mdash; Thermal state</span>
+    <button class="btn btn-sm btn-p" onclick="event.stopPropagation();apiCall('/api/v1/thermal/state','thermalOutput')">Get</button>
+  </div>
+  <div class="try-b">
+    <div class="try-out" id="thermalOutput">Click "Get" to read thermal...</div>
+  </div>
+</div>
+</section>
+
+<!-- ── Temporal ─────────────────────────────────────────────── -->
+<section class="section" id="temporal">
+<h2>Temporal Coherence (ADR-042)</h2>
+<p>Temporal coherence tracks the structural stability of the vector store over time. Every 10 seconds, the optimizer collects a <strong>time slice</strong> &mdash; a snapshot of the kNN graph's similarity structure. Coherence is computed by comparing adjacent slices: a score of 1.0 means the structure is perfectly stable; 0.0 means complete restructuring between slices.</p>
+
+<h3>Phase Boundaries</h3>
+<p>A <strong>phase boundary</strong> marks a structural regime change &mdash; the point where the vector store's topology shifted significantly (e.g., a burst of new data changed cluster structure). Boundaries must persist across N consecutive recomputes to be reported, preventing false positives from transient noise.</p>
+
+<h3>Interpreting Scores</h3>
+<table>
+  <tr><th>Score Range</th><th>Meaning</th></tr>
+  <tr><td>0.95 &ndash; 1.00</td><td>Highly stable &mdash; no structural changes</td></tr>
+  <tr><td>0.80 &ndash; 0.95</td><td>Normal operation &mdash; minor drift from new data</td></tr>
+  <tr><td>0.50 &ndash; 0.80</td><td>Active restructuring &mdash; significant data changes</td></tr>
+  <tr><td>&lt; 0.50</td><td>Major regime change &mdash; topology has fundamentally shifted</td></tr>
+</table>
+
+<div class="try">
+  <div class="try-h" onclick="toggleTry(this)">
+    <span>Try it &mdash; Coherence profile</span>
+    <button class="btn btn-sm btn-p" onclick="event.stopPropagation();apiCall('/api/v1/coherence/profile','coherenceOutput')">Get</button>
+  </div>
+  <div class="try-b">
+    <div class="try-out" id="coherenceOutput">Click "Get" to fetch profile...</div>
+  </div>
+</div>
+</section>
+
+<!-- ── Cognitive Container ──────────────────────────────────── -->
+<section class="section" id="cognitive">
+<h2>Cognitive Container</h2>
+<p>The cognitive container runs spectral graph analysis on the kNN graph every 30 seconds. Each tick computes a <strong>Spectral Coherence Score (SCS)</strong> &mdash; a measure of graph connectivity via eigenvalue analysis. It accumulates evidence over time and appends tamper-evident receipts to a secondary witness chain independent of the RVF store's chain.</p>
+
+<h3>Dual Witness Chains</h3>
+<table>
+  <tr><th></th><th>RVF Store Chain</th><th>Cognitive Chain</th></tr>
+  <tr><td>Hash</td><td>SHA-256 (XOR/add)</td><td>SipHash-2-4</td></tr>
+  <tr><td>Trigger</td><td>Every write operation</td><td>Every 30s cognitive tick</td></tr>
+  <tr><td>Contents</td><td>Vector IDs, epoch</td><td>SCS score, evidence, graph edges</td></tr>
+  <tr><td>Bridge</td><td colspan="2">Sentinel metadata entries cross-reference receipt hashes between chains</td></tr>
+</table>
+
+<h3>Memory Budget</h3>
+<p>The container uses a 512 KB memory slab (reduced from the default 4 MB for the Seed's 512 MB RAM). Max retained receipts: 1000. Both are configurable via <code>PUT /api/v1/cognitive/config</code>.</p>
+
+<div class="try">
+  <div class="try-h" onclick="toggleTry(this)">
+    <span>Try it &mdash; Cognitive status</span>
+    <button class="btn btn-sm btn-p" onclick="event.stopPropagation();apiCall('/api/v1/cognitive/status','cogOutput')">Get</button>
+  </div>
+  <div class="try-b">
+    <div class="try-out" id="cogOutput">Click "Get" to fetch cognitive status...</div>
+  </div>
+</div>
+</section>
+
+<!-- ── Import / Export ──────────────────────────────────────── -->
+<section class="section" id="import-export">
+<h2>Import / Export</h2>
+<p>Import <code>.rvf</code> files from the filesystem (placed via SCP or USB) or export the current store. Import validates dimension match (rejects with 409 on mismatch) and deduplicates by content hash. The Seed's 64 KB HTTP body limit means large files must be placed on the filesystem first, then imported by path.</p>
+
+<div class="try">
+  <div class="try-h" onclick="toggleTry(this)">
+    <span>Try it &mdash; Supported formats</span>
+    <button class="btn btn-sm btn-p" onclick="event.stopPropagation();apiCall('/api/v1/store/import/formats','formatsOutput')">Get</button>
+  </div>
+  <div class="try-b">
+    <div class="try-out" id="formatsOutput">Click "Get" to check formats...</div>
+  </div>
+</div>
+</section>
+
+<!-- ── How-To: Ingest ───────────────────────────────────────── -->
+<section class="section" id="howto-ingest">
+<h2>How-To: Ingest Vectors</h2>
+<p>Ingest vectors via the JSON API or by importing <code>.rvf</code> files.</p>
+
+<h3>API Ingest (small batches)</h3>
+<p>Send vectors as <code>[id, [f32...]]</code> pairs. The array length must match the store dimension (default 8). IDs are u64; use 0 for auto-generated content-hash IDs.</p>
+<pre><span class="c"># Single vector</span>
+curl -sk -X POST https://169.254.42.1:8443/api/v1/store/ingest \
+  -H <span class="s">'Content-Type: application/json'</span> \
+  -d <span class="s">'{"vectors":[[1,[0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8]]]}'</span>
+
+<span class="c"># Batch of 3 vectors with content-hash dedup</span>
+curl -sk -X POST https://169.254.42.1:8443/api/v1/store/ingest \
+  -d <span class="s">'{"vectors":[[0,[0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8]],[0,[0.9,0.8,0.7,0.6,0.5,0.4,0.3,0.2]],[0,[0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5]]],"dedup":true}'</span></pre>
+
+<h3>File Import (large datasets)</h3>
+<pre><span class="c"># 1. Copy .rvf file to the Seed</span>
+scp my-data.rvf genesis@169.254.42.1:~/
+
+<span class="c"># 2. Import via API (reads from filesystem)</span>
+curl -sk -X POST https://169.254.42.1:8443/api/v1/store/import \
+  -d <span class="s">'{"path":"/home/genesis/my-data.rvf"}'</span>
+
+<span class="c"># 3. Check result</span>
+curl -sk https://169.254.42.1:8443/api/v1/store/status</pre>
+
+<h3>Python Client Example</h3>
+<pre><span class="k">import</span> requests, json, urllib3
+urllib3.disable_warnings()  <span class="c"># self-signed cert</span>
+
+BASE = <span class="s">"https://169.254.42.1:8443/api/v1"</span>
+TOKEN = <span class="s">"&lt;your-bearer-token-from-pairing&gt;"</span>
+HEADERS = {<span class="s">"Authorization"</span>: f<span class="s">"Bearer {TOKEN}"</span>}
+
+<span class="c"># Ingest vectors (requires auth)</span>
+vectors = [[i, [float(j)/8 for j in range(8)]] for i in range(100)]
+r = requests.post(f<span class="s">"{BASE}/store/ingest"</span>,
+    json={<span class="s">"vectors"</span>: vectors}, headers=HEADERS, verify=False)
+print(r.json())  <span class="c"># {"ingested": 100, "epoch": ...}</span>
+
+<span class="c"># Query (read-only, no auth required)</span>
+r = requests.post(f<span class="s">"{BASE}/store/query"</span>,
+    json={<span class="s">"vector"</span>: [0.1]*8, <span class="s">"k"</span>: 5}, verify=False)
+for hit in r.json()[<span class="s">"results"</span>]:
+    print(f<span class="s">"ID {hit['id']}: distance={hit['distance']:.4f}"</span>)</pre>
+</section>
+
+<!-- ── How-To: Dimension ────────────────────────────────────── -->
+<section class="section" id="howto-dimension">
+<h2>How-To: Change Vector Dimension</h2>
+<p>The store dimension is set by the first ingested vector and cannot be changed without resetting the store. All subsequent vectors must match this dimension.</p>
+
+<h3>Setting the Dimension</h3>
+<ol class="steps">
+  <li><strong>Fresh store</strong> &mdash; the first ingest sets the dimension. If you ingest an 8-dim vector, the store is 8-dim forever (until reset).</li>
+  <li><strong>Dimension mismatch</strong> &mdash; if you ingest a vector with the wrong dimension, you get a <code>400</code> error: <code>"dimension mismatch: expected 8, got 16"</code>.</li>
+  <li><strong>Import mismatch</strong> &mdash; importing an <code>.rvf</code> file with a different dimension returns <code>409 Conflict</code>.</li>
+</ol>
+
+<h3>Resetting to a New Dimension</h3>
+<pre><span class="c"># 1. SSH into the Seed</span>
+ssh genesis@169.254.42.1
+
+<span class="c"># 2. Stop the agent</span>
+sudo systemctl stop cognitum-agent
+
+<span class="c"># 3. Remove the store file (WARNING: deletes all vectors)</span>
+sudo rm /var/lib/cognitum/rvf-store/*.rvf
+
+<span class="c"># 4. Restart</span>
+sudo systemctl start cognitum-agent
+
+<span class="c"># 5. Ingest with your new dimension (e.g., 128-dim)</span>
+curl -sk -X POST https://169.254.42.1:8443/api/v1/store/ingest \
+  -d '{"vectors":[[1,[0.1,0.2,...128 values...]]]}'</pre>
+
+<div class="warn"><strong>Note:</strong> Changing dimension also changes the sensor embedding dimension formula. The sensor subsystem always produces 5C + C*(C-1)/2 dimensions (45 for 6 channels). If your store dimension doesn't match the sensor embedding dimension, sensor embeddings won't be stored.</div>
+</section>
+
+<!-- ── How-To: Add Sensors ──────────────────────────────────── -->
+<section class="section" id="howto-sensors">
+<h2>How-To: Add Real Sensors</h2>
+<p>The default configuration uses 6 synthetic (software) channels. To add real hardware sensors, wire them to the Seed's GPIO header and update the sensor configuration.</p>
+
+<h3>Example: BME280 (Temperature + Humidity + Pressure)</h3>
+<ol class="steps">
+  <li><strong>Wire the sensor</strong> to the I2C bus: VCC &rarr; 3.3V (pin 1), GND &rarr; GND (pin 6), SDA &rarr; GPIO 2 (pin 3), SCL &rarr; GPIO 3 (pin 5).</li>
+  <li><strong>Enable I2C</strong> on the Pi: <code>sudo raspi-config</code> &rarr; Interface Options &rarr; I2C &rarr; Enable.</li>
+  <li><strong>Verify detection</strong>: <code>i2cdetect -y 1</code> should show the BME280 at address <code>0x76</code> or <code>0x77</code>.</li>
+  <li><strong>Update sensor config</strong> via the API (requires pairing):
+<pre>curl -sk -X PUT https://169.254.42.1:8443/api/v1/sensor/embedding/config \
+  -H <span class="s">'Content-Type: application/json'</span> \
+  -d <span class="s">'{"drivers":[{"type":"bme280","bus":1,"address":"0x76"}]}'</span></pre></li>
+  <li><strong>Verify readings</strong>: <code>GET /api/v1/sensor/stream</code> should show real temperature, humidity, and pressure values instead of synthetic sine waves.</li>
+</ol>
+
+<h3>Example: GPIO Digital (Reed Switch / PIR)</h3>
+<ol class="steps">
+  <li><strong>Wire</strong>: connect the switch between a GPIO pin (e.g., GPIO 17, pin 11) and GND. The internal pull-up provides the high state.</li>
+  <li><strong>Configure</strong>: add a <code>gpio_digital</code> driver entry with the pin number.</li>
+  <li><strong>Read</strong>: <code>GET /api/v1/sensor/gpio/pins</code> shows pin states.</li>
+</ol>
+
+<div class="tip"><strong>Tip:</strong> Adding more channels changes the embedding dimension. With 9 channels (6 synthetic + 3 BME280), the embedding becomes 5*9 + 9*8/2 = 81 dimensions. Make sure your store dimension accommodates this if you're storing sensor embeddings.</div>
+</section>
+
+<!-- ── How-To: Reflex Rules ─────────────────────────────────── -->
+<section class="section" id="howto-reflex">
+<h2>How-To: Configure Reflex Rules</h2>
+<p>Reflex rules define automatic sensor-to-actuator responses. When a trigger condition is met, the reflex arc fires the specified actuator action. Rules have priorities and cooldown periods to prevent rapid-fire toggling.</p>
+
+<h3>Rule Structure</h3>
+<pre>{
+  <span class="k">"name"</span>: <span class="s">"high-temp-alert"</span>,
+  <span class="k">"trigger"</span>: {
+    <span class="k">"type"</span>: <span class="s">"threshold"</span>,        <span class="c">// threshold | drift | fragility</span>
+    <span class="k">"channel"</span>: <span class="s">"temperature"</span>,
+    <span class="k">"op"</span>: <span class="s">"gt"</span>,                  <span class="c">// gt | lt | eq</span>
+    <span class="k">"value"</span>: 60.0
+  },
+  <span class="k">"action"</span>: {
+    <span class="k">"type"</span>: <span class="s">"fire"</span>,             <span class="c">// fire | release | pwm</span>
+    <span class="k">"actuator"</span>: 0
+  },
+  <span class="k">"cooldown_ms"</span>: 5000,
+  <span class="k">"priority"</span>: 1                  <span class="c">// lower = higher priority</span>
+}</pre>
+
+<h3>Trigger Types</h3>
+<table>
+  <tr><th>Type</th><th>Fires When</th></tr>
+  <tr><td><code>threshold</code></td><td>A sensor channel exceeds or drops below a value</td></tr>
+  <tr><td><code>drift</code></td><td>Any drift detector fires (PH, ADWIN, or ESN)</td></tr>
+  <tr><td><code>fragility</code></td><td>kNN graph fragility exceeds a threshold (0.0&ndash;1.0)</td></tr>
+</table>
+
+<p>Update rules via <code>PUT /api/v1/sensor/reflex/rules</code> (requires pairing). Safety-first: fragility checks run before boundary analysis to prevent cascading failures.</p>
+</section>
+
+<!-- ── How-To: Characterize ─────────────────────────────────── -->
+<section class="section" id="howto-characterize">
+<h2>How-To: Silicon Characterization</h2>
+<p>Each Pi chip is slightly different. Silicon characterization tests your specific chip to find its maximum stable overclock frequency.</p>
+
+<ol class="steps">
+  <li><strong>Trigger characterization</strong>: <code>POST /api/v1/thermal/characterize</code> (requires pairing). This takes ~30 seconds.</li>
+  <li>The test runs boundary analysis 10 times at each frequency step [600, 1000, 1200, 1300 MHz] and compares SHA-256 hashes of the partition results.</li>
+  <li>If all 10 runs produce identical hashes at a frequency, that step is marked <strong>stable</strong>.</li>
+  <li>The governor's max frequency is automatically capped at the highest stable step.</li>
+  <li><strong>View results</strong>: <code>GET /api/v1/thermal/silicon-profile</code> shows pass/fail per step.</li>
+</ol>
+
+<div class="try">
+  <div class="try-h" onclick="toggleTry(this)">
+    <span>Try it &mdash; View silicon profile</span>
+    <button class="btn btn-sm btn-p" onclick="event.stopPropagation();apiCall('/api/v1/thermal/silicon-profile','siliconOutput')">Get</button>
+  </div>
+  <div class="try-b">
+    <div class="try-out" id="siliconOutput">Click "Get" to view silicon profile...</div>
+  </div>
+</div>
+</section>
+
+<!-- ── How-To: Backup ───────────────────────────────────────── -->
+<section class="section" id="howto-backup">
+<h2>How-To: Export &amp; Backup</h2>
+
+<h3>Export via API</h3>
+<pre><span class="c"># Export store to a file on the Seed</span>
+curl -sk -X POST https://169.254.42.1:8443/api/v1/store/export \
+  -d <span class="s">'{"path":"/tmp/backup.rvf"}'</span>
+
+<span class="c"># Download it to your computer</span>
+scp genesis@169.254.42.1:/tmp/backup.rvf ./backup.rvf</pre>
+
+<h3>Full Sync (all live vectors)</h3>
+<pre><span class="c"># Pull all vectors as JSON</span>
+curl -sk https://169.254.42.1:8443/api/v1/store/sync > vectors.json</pre>
+
+<h3>SD Card Image</h3>
+<pre><span class="c"># On the Pi: zero free space for better compression</span>
+sudo dd if=/dev/zero of=/tmp/zero bs=4M 2>/dev/null; sudo rm /tmp/zero
+
+<span class="c"># On your computer: image the SD card</span>
+<span class="c"># (replace sdX with your SD card device)</span>
+sudo dd if=/dev/sdX bs=4M status=progress | gzip > cognitum-backup.img.gz</pre>
+</section>
+
+<!-- ── Tools: File Transfer ─────────────────────────────────── -->
+<section class="section" id="tools-transfer">
+<h2>File Transfer</h2>
+<p>Upload RVF vector files or download the current store. The Seed accepts uploads up to 64 KB via HTTP; for larger files, use the SCP workflow below.</p>
+
+<div class="tabs">
+  <div class="tab active" onclick="showTab('xfer',0,this)">Upload Vectors</div>
+  <div class="tab" onclick="showTab('xfer',1,this)">Download Store</div>
+  <div class="tab" onclick="showTab('xfer',2,this)">SCP Helper</div>
+</div>
+
+<div class="tab-content xfer active">
+<h3>Ingest Vectors via JSON</h3>
+<p>Paste vector data as JSON arrays. Each vector is <code>[id, [f32...]]</code>. Use <code>0</code> for auto-generated content-hash IDs.</p>
+<div class="ctrl">
+  <label>Vector Data (JSON)</label>
+  <textarea id="uploadVectors" placeholder='[[0,[0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8]],[0,[0.9,0.8,0.7,0.6,0.5,0.4,0.3,0.2]]]'></textarea>
+  <span class="hint">Array of [id, [components...]]. Dimension must match the store.</span>
+</div>
+<div class="ctrl-row">
+  <div class="ctrl">
+    <label>Options</label>
+    <label style="display:flex;align-items:center;gap:6px;text-transform:none;letter-spacing:0;font-weight:400;color:var(--t2)">
+      <input type="checkbox" id="uploadDedup"> Content-hash deduplication
+    </label>
+  </div>
+</div>
+<div style="display:flex;gap:8px;align-items:center">
+  <button class="btn btn-sm btn-p" onclick="doUpload()">Ingest</button>
+  <button class="btn btn-sm btn-s" onclick="loadSampleVectors()">Load Sample (100 vectors)</button>
+  <span id="uploadStatus" style="font-size:12px;color:var(--t3)"></span>
+</div>
+<div class="try-out" id="uploadResult" style="display:none;margin-top:10px"></div>
+</div>
+
+<div class="tab-content xfer">
+<h3>Download Store as JSON</h3>
+<p>Export all live vectors from the store as a JSON file for backup or transfer to another Seed.</p>
+<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+  <button class="btn btn-sm btn-p" onclick="doDownload()">Download Vectors</button>
+  <button class="btn btn-sm btn-s" onclick="doExportRvf()">Export as RVF (on device)</button>
+  <span id="downloadStatus" style="font-size:12px;color:var(--t3)"></span>
+</div>
+<div class="ctrl" style="margin-top:12px">
+  <label>Export RVF Path (on-device filesystem)</label>
+  <input type="text" id="exportPath" value="/tmp/backup.rvf" placeholder="/tmp/backup.rvf">
+  <span class="hint">The RVF file will be saved on the Seed. Download it later via SCP.</span>
+</div>
+<div class="try-out" id="downloadResult" style="display:none;margin-top:10px"></div>
+</div>
+
+<div class="tab-content xfer">
+<h3>SCP Commands for Large Files</h3>
+<p>For files larger than 64 KB, copy them to the Seed via SCP and then import via the API.</p>
+<div class="ctrl">
+  <label>Your file path</label>
+  <input type="text" id="scpLocalPath" value="my-data.rvf" placeholder="path/to/my-data.rvf">
+</div>
+<div class="ctrl-row">
+  <div class="ctrl">
+    <label>Seed address</label>
+    <input type="text" id="scpHost" value="169.254.42.1" placeholder="169.254.42.1">
+  </div>
+  <div class="ctrl">
+    <label>Remote path</label>
+    <input type="text" id="scpRemotePath" value="/home/genesis/" placeholder="/home/genesis/">
+  </div>
+</div>
+<p style="font-size:12px;color:var(--t3);margin-bottom:6px">Generated commands:</p>
+<pre id="scpCommands"><span class="c"># 1. Copy file to Seed</span>
+scp my-data.rvf genesis@169.254.42.1:/home/genesis/
+
+<span class="c"># 2. Import via API</span>
+curl -sk -X POST https://169.254.42.1:8443/api/v1/store/import \
+  -H 'Content-Type: application/json' \
+  -d '{"path":"/home/genesis/my-data.rvf"}'
+
+<span class="c"># 3. Verify</span>
+curl -sk https://169.254.42.1:8443/api/v1/store/status</pre>
+<button class="btn btn-sm btn-s" onclick="updateScpCommands()">Update Commands</button>
+</div>
+</section>
+
+<!-- ── Tools: Store Operations ─────────────────────────────── -->
+<section class="section" id="tools-store">
+<h2>Store Operations</h2>
+<p>Query, inspect, and manage the vector store directly from this page.</p>
+
+<div class="tabs">
+  <div class="tab active" onclick="showTab('store',0,this)">Query</div>
+  <div class="tab" onclick="showTab('store',1,this)">Lookup</div>
+  <div class="tab" onclick="showTab('store',2,this)">Delete</div>
+  <div class="tab" onclick="showTab('store',3,this)">Maintenance</div>
+</div>
+
+<div class="tab-content store active">
+<h3>k-NN Similarity Search</h3>
+<div class="ctrl">
+  <label>Query Vector (comma-separated floats)</label>
+  <input type="text" id="qVector" value="0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8" placeholder="0.1, 0.2, ...">
+</div>
+<div class="ctrl-row">
+  <div class="ctrl">
+    <label>k (neighbors)</label>
+    <input type="number" id="qK" value="10" min="1" max="100">
+  </div>
+  <div class="ctrl">
+    <label>Metric</label>
+    <select id="qMetric">
+      <option value="cosine" selected>Cosine</option>
+      <option value="l2">L2 (Euclidean)</option>
+      <option value="dot">Dot Product</option>
+    </select>
+  </div>
+</div>
+<button class="btn btn-sm btn-p" onclick="doQuery()">Search</button>
+<div class="try-out" id="queryResult" style="display:none;margin-top:10px"></div>
+</div>
+
+<div class="tab-content store">
+<h3>Vector Lookup by ID</h3>
+<div class="ctrl-row">
+  <div class="ctrl" style="flex:2">
+    <label>Vector ID (u64)</label>
+    <input type="text" id="lookupId" placeholder="12345678">
+  </div>
+</div>
+<div style="display:flex;gap:8px">
+  <button class="btn btn-sm btn-p" onclick="doLookup()">Lookup</button>
+  <button class="btn btn-sm btn-s" onclick="doNeighbors()">Get Neighbors</button>
+</div>
+<div class="try-out" id="lookupResult" style="display:none;margin-top:10px"></div>
+</div>
+
+<div class="tab-content store">
+<h3>Delete Vectors</h3>
+<div class="ctrl">
+  <label>Vector IDs (comma-separated)</label>
+  <input type="text" id="deleteIds" placeholder="123, 456, 789">
+  <span class="hint">Soft-delete: vectors are tombstoned, not erased. Use compaction to reclaim space.</span>
+</div>
+<button class="btn btn-sm btn-d" onclick="doDelete()">Delete Vectors</button>
+<div class="try-out" id="deleteResult" style="display:none;margin-top:10px"></div>
+</div>
+
+<div class="tab-content store">
+<h3>Store Maintenance</h3>
+<div class="action-grid">
+  <div class="action-btn" onclick="apiAction('/api/v1/store/compact','compactOut','POST')">
+    <h4>Compact Store</h4>
+    <p>Rewrite RVF excluding deleted vectors. Reclaims disk space.</p>
+  </div>
+  <div class="action-btn" onclick="apiAction('/api/v1/store/status','compactOut')">
+    <h4>Store Status</h4>
+    <p>Vector count, epoch, dimension, file size.</p>
+  </div>
+  <div class="action-btn" onclick="apiAction('/api/v1/store/graph/stats','compactOut')">
+    <h4>Graph Health</h4>
+    <p>kNN graph: nodes, edges, orphans, avg degree.</p>
+  </div>
+  <div class="action-btn" onclick="apiAction('/api/v1/store/deleted','compactOut')">
+    <h4>View Deleted</h4>
+    <p>List tombstoned vector IDs.</p>
+  </div>
+</div>
+<div class="try-out" id="compactOut" style="display:none;margin-top:10px"></div>
+</div>
+</section>
+
+<!-- ── Tools: Configuration ────────────────────────────────── -->
+<section class="section" id="tools-config">
+<h2>Configuration</h2>
+<p>View and update device configuration. Write operations require pairing.</p>
+
+<div class="cfg-panel">
+  <div class="cfg-header" onclick="toggleCfg(this);loadCfg('thermal')">
+    <h4>Thermal Governor</h4>
+    <span class="cfg-status" id="cfgThermalStatus">Click to load</span>
+  </div>
+  <div class="cfg-body" id="cfgThermalBody">
+    <div class="ctrl-row">
+      <div class="ctrl"><label>Max Frequency Step</label><input type="number" id="cfgMaxStep" min="0" max="3" value="3"><span class="hint">0=600, 1=1000, 2=1200, 3=1300 MHz</span></div>
+      <div class="ctrl"><label>Demand Holdoff (ticks)</label><input type="number" id="cfgHoldoff" min="1" max="30" value="3"><span class="hint">Ticks before allowing freq change</span></div>
+    </div>
+    <div class="ctrl-row">
+      <div class="ctrl"><label>Turbo Max Duration (s)</label><input type="number" id="cfgTurboMax" min="1" max="60" value="10"></div>
+      <div class="ctrl"><label>Turbo Cooldown (s)</label><input type="number" id="cfgTurboCool" min="1" max="120" value="30"></div>
+    </div>
+    <div class="cfg-actions">
+      <button class="btn btn-sm btn-s" onclick="loadCfg('thermal')">Reload</button>
+      <button class="btn btn-sm btn-p" onclick="saveCfg('thermal')">Save</button>
+    </div>
+    <div class="try-out" id="cfgThermalOut" style="display:none;margin-top:10px"></div>
+  </div>
+</div>
+
+<div class="cfg-panel">
+  <div class="cfg-header" onclick="toggleCfg(this);loadCfg('temporal')">
+    <h4>Temporal Coherence</h4>
+    <span class="cfg-status" id="cfgTemporalStatus">Click to load</span>
+  </div>
+  <div class="cfg-body" id="cfgTemporalBody">
+    <div class="ctrl-row">
+      <div class="ctrl"><label>Smoothing Alpha</label><input type="number" id="cfgAlpha" min="0" max="1" step="0.05" value="0.3"><span class="hint">EMA weight (0=slow, 1=instant)</span></div>
+      <div class="ctrl"><label>Similarity Gate</label><input type="number" id="cfgSimGate" min="0" max="1" step="0.05" value="0.1"><span class="hint">Min similarity for edge</span></div>
+    </div>
+    <div class="ctrl-row">
+      <div class="ctrl"><label>Max Slices</label><input type="number" id="cfgMaxSlices" min="10" max="1000" value="60"><span class="hint">Time window size</span></div>
+      <div class="ctrl"><label>Slice Mode</label>
+        <select id="cfgSliceMode"><option value="time" selected>Time-based</option><option value="epoch">Epoch-based</option></select>
+      </div>
+    </div>
+    <div class="cfg-actions">
+      <button class="btn btn-sm btn-s" onclick="loadCfg('temporal')">Reload</button>
+      <button class="btn btn-sm btn-p" onclick="saveCfg('temporal')">Save</button>
+    </div>
+    <div class="try-out" id="cfgTemporalOut" style="display:none;margin-top:10px"></div>
+  </div>
+</div>
+
+<div class="cfg-panel">
+  <div class="cfg-header" onclick="toggleCfg(this);loadCfg('cognitive')">
+    <h4>Cognitive Container</h4>
+    <span class="cfg-status" id="cfgCognitiveStatus">Click to load</span>
+  </div>
+  <div class="cfg-body" id="cfgCognitiveBody">
+    <div class="ctrl-row">
+      <div class="ctrl"><label>Tick Interval (cycles)</label><input type="number" id="cfgTickEvery" min="1" max="30" value="3"><span class="hint">1 cycle = 10s optimizer interval</span></div>
+      <div class="ctrl"><label>Slab Size (KB)</label><input type="number" id="cfgSlab" min="128" max="4096" value="512"><span class="hint">Memory budget for container</span></div>
+    </div>
+    <div class="ctrl-row">
+      <div class="ctrl"><label>Max Receipts</label><input type="number" id="cfgMaxReceipts" min="100" max="10000" value="1000"><span class="hint">Retained witness receipts</span></div>
+      <div class="ctrl"><label>Enabled</label>
+        <select id="cfgCogEnabled"><option value="true" selected>Yes</option><option value="false">No</option></select>
+      </div>
+    </div>
+    <div class="cfg-actions">
+      <button class="btn btn-sm btn-s" onclick="loadCfg('cognitive')">Reload</button>
+      <button class="btn btn-sm btn-p" onclick="saveCfg('cognitive')">Save</button>
+    </div>
+    <div class="try-out" id="cfgCognitiveOut" style="display:none;margin-top:10px"></div>
+  </div>
+</div>
+
+<div class="cfg-panel">
+  <div class="cfg-header" onclick="toggleCfg(this);loadCfg('sensor')">
+    <h4>Sensor Pipeline</h4>
+    <span class="cfg-status" id="cfgSensorStatus">Click to load</span>
+  </div>
+  <div class="cfg-body" id="cfgSensorBody">
+    <p style="font-size:13px;color:var(--t2);margin-bottom:12px">Current sensor configuration (read-only view). Use <code>PUT /api/v1/sensor/embedding/config</code> for updates.</p>
+    <div class="try-out" id="cfgSensorOut" style="margin-top:0">Click header to load...</div>
+    <div class="cfg-actions">
+      <button class="btn btn-sm btn-s" onclick="loadCfg('sensor')">Reload</button>
+    </div>
+  </div>
+</div>
+</section>
+
+<!-- ── Tools: Device Management ────────────────────────────── -->
+<section class="section" id="tools-device">
+<h2>Device Management</h2>
+<p>Monitor and control device operations. Destructive actions require pairing and confirmation.</p>
+
+<h3>Quick Actions</h3>
+<div class="action-grid">
+  <div class="action-btn" onclick="apiAction('/api/v1/status','devOut')">
+    <h4>Device Status</h4>
+    <p>ID, uptime, vectors, epoch, paired state</p>
+  </div>
+  <div class="action-btn" onclick="apiAction('/api/v1/identity','devOut')">
+    <h4>Identity</h4>
+    <p>UUID, Ed25519 public key, firmware version</p>
+  </div>
+  <div class="action-btn" onclick="apiAction('/api/v1/security/status','devOut')">
+    <h4>Security Status</h4>
+    <p>Auth, protections, boot integrity</p>
+  </div>
+  <div class="action-btn" onclick="apiAction('/api/v1/firmware/status','devOut')">
+    <h4>Firmware Slots</h4>
+    <p>A/B slot info, boot count, rollback state</p>
+  </div>
+</div>
+<div class="try-out" id="devOut" style="display:none;margin-top:10px"></div>
+
+<h3>Optimization</h3>
+<div class="action-grid">
+  <div class="action-btn" onclick="apiAction('/api/v1/optimize/status','optOut')">
+    <h4>Optimizer Status</h4>
+    <p>Loop state, cycle count, last run</p>
+  </div>
+  <div class="action-btn" onclick="apiAction('/api/v1/optimize/trigger','optOut','POST')">
+    <h4>Force Optimize</h4>
+    <p>Trigger immediate optimization cycle</p>
+  </div>
+  <div class="action-btn" onclick="apiAction('/api/v1/boundary/recompute','optOut','POST')">
+    <h4>Recompute Boundary</h4>
+    <p>Force fresh Stoer-Wagner min-cut analysis</p>
+  </div>
+  <div class="action-btn" onclick="apiAction('/api/v1/cognitive/tick','optOut','POST')">
+    <h4>Force Cognitive Tick</h4>
+    <p>Immediate spectral analysis + receipt</p>
+  </div>
+</div>
+<div class="try-out" id="optOut" style="display:none;margin-top:10px"></div>
+
+<h3>Thermal &amp; Characterization</h3>
+<div class="action-grid">
+  <div class="action-btn" onclick="apiAction('/api/v1/thermal/state','thrmOut')">
+    <h4>Thermal State</h4>
+    <p>Temperature, zone, frequency, throttle flags</p>
+  </div>
+  <div class="action-btn" onclick="apiAction('/api/v1/thermal/stats','thrmOut')">
+    <h4>Session Stats</h4>
+    <p>Zone/freq distribution, transitions, peak temp</p>
+  </div>
+  <div class="action-btn" onclick="if(confirm('Run silicon characterization? Takes ~30 seconds.'))apiAction('/api/v1/thermal/characterize','thrmOut','POST')">
+    <h4>Silicon Characterize</h4>
+    <p>Test each freq step for stability (~30s)</p>
+  </div>
+  <div class="action-btn" onclick="apiAction('/api/v1/thermal/boost','thrmOut','POST')">
+    <h4>Turbo Burst</h4>
+    <p>Request temporary turbo boost</p>
+  </div>
+</div>
+<div class="try-out" id="thrmOut" style="display:none;margin-top:10px"></div>
+
+<h3>Witness &amp; Custody</h3>
+<div class="action-grid">
+  <div class="action-btn" onclick="apiAction('/api/v1/witness/chain','custOut')">
+    <h4>Witness Chain</h4>
+    <p>View the tamper-evident hash chain</p>
+  </div>
+  <div class="action-btn" onclick="apiAction('/api/v1/witness/verify','custOut','POST')">
+    <h4>Verify Chain</h4>
+    <p>End-to-end integrity check</p>
+  </div>
+  <div class="action-btn" onclick="apiAction('/api/v1/custody/attestation','custOut')">
+    <h4>Boot Attestation</h4>
+    <p>Signed proof of device identity</p>
+  </div>
+  <div class="action-btn" onclick="apiAction('/api/v1/upgrade/status','custOut')">
+    <h4>Firmware Version</h4>
+    <p>Running version and build target</p>
+  </div>
+</div>
+<div class="try-out" id="custOut" style="display:none;margin-top:10px"></div>
+</section>
+
+<!-- ── API Core ─────────────────────────────────────────────── -->
+<section class="section" id="api-core">
+<h2>Core API Endpoints (30)</h2>
+<table>
+  <tr><th>Method</th><th>Path</th><th>Description</th></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/status</code></td><td>Device status: ID, uptime, vectors, epoch, dimension, paired</td></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/identity</code></td><td>Device UUID, Ed25519 public key, firmware version</td></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/pair/status</code></td><td>Pairing state and window countdown</td></tr>
+  <tr><td><span class="badge b-post">POST</span></td><td><code>/api/v1/pair</code></td><td>Pair this client (requires open window), returns bearer token</td></tr>
+  <tr><td><span class="badge b-post">POST</span></td><td><code>/api/v1/pair/window</code></td><td>Open 30s pairing window (localhost only)</td></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/pair/clients</code></td><td>List paired clients (name, created_at, last_seen)</td></tr>
+  <tr><td><span class="badge b-del">DELETE</span><span class="badge b-auth">AUTH</span></td><td><code>/api/v1/pair/{client_name}</code></td><td>Unpair a client (self-unpair, requires bearer token)</td></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/store/status</code></td><td>Store statistics: vector count, size, epoch, dimension</td></tr>
+  <tr><td><span class="badge b-post">POST</span><span class="badge b-auth">AUTH</span></td><td><code>/api/v1/store/ingest</code></td><td>Batch ingest vectors (JSON body, optional dedup)</td></tr>
+  <tr><td><span class="badge b-post">POST</span></td><td><code>/api/v1/store/query</code></td><td>k-NN similarity search (cosine/l2/dot, metadata filter)</td></tr>
+  <tr><td><span class="badge b-post">POST</span><span class="badge b-auth">AUTH</span></td><td><code>/api/v1/store/delete</code></td><td>Soft-delete vectors by ID</td></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/store/sync</code></td><td>Pull all live vectors for replication</td></tr>
+  <tr><td><span class="badge b-post">POST</span><span class="badge b-auth">AUTH</span></td><td><code>/api/v1/store/sync</code></td><td>Push vectors from another store</td></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/witness/chain</code></td><td>View the witness hash chain</td></tr>
+  <tr><td><span class="badge b-post">POST</span></td><td><code>/api/v1/witness/verify</code></td><td>Verify chain integrity end-to-end</td></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/profiles</code></td><td>List named optimization profiles</td></tr>
+  <tr><td><span class="badge b-post">POST</span><span class="badge b-auth">AUTH</span></td><td><code>/api/v1/profiles</code></td><td>Create a new profile</td></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/custody/epoch</code></td><td>Current monotonic epoch counter</td></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/custody/attestation</code></td><td>Signed boot attestation (Ed25519)</td></tr>
+  <tr><td><span class="badge b-post">POST</span><span class="badge b-auth">AUTH</span></td><td><code>/api/v1/custody/witness</code></td><td>Append a manual witness entry</td></tr>
+  <tr><td><span class="badge b-post">POST</span><span class="badge b-auth">AUTH</span></td><td><code>/api/v1/custody/sign</code></td><td>Sign arbitrary data with Ed25519 device key</td></tr>
+  <tr><td><span class="badge b-post">POST</span></td><td><code>/api/v1/custody/verify</code></td><td>Verify an Ed25519 signature</td></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/optimize/status</code></td><td>Background optimizer loop state</td></tr>
+  <tr><td><span class="badge b-post">POST</span><span class="badge b-auth">AUTH</span></td><td><code>/api/v1/optimize/trigger</code></td><td>Force immediate optimization cycle</td></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/optimize/metrics</code></td><td>Compaction and rebuild statistics</td></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/boundary</code></td><td>Structural fragility, min-cut, partitions, boundary hash</td></tr>
+  <tr><td><span class="badge b-post">POST</span><span class="badge b-auth">AUTH</span></td><td><code>/api/v1/boundary/recompute</code></td><td>Force fresh boundary analysis</td></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/delivery/image</code></td><td>Delivery image metadata for export</td></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/demo/coherence</code></td><td>Quick coherence health check</td></tr>
+  <tr><td><span class="badge b-post">POST</span></td><td><code>/api/v1/demo/ingest-sample</code></td><td>Ingest 100 random sample vectors</td></tr>
+</table>
+</section>
+
+<!-- ── API Store v2 ─────────────────────────────────────────── -->
+<section class="section" id="api-store">
+<h2>Store v2 API Endpoints (9)</h2>
+<table>
+  <tr><th>Method</th><th>Path</th><th>Description</th></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/store/vectors/{id}</code></td><td>O(1) lookup: vector data, metadata, slot, deletion status</td></tr>
+  <tr><td><span class="badge b-put">PUT</span><span class="badge b-auth">AUTH</span></td><td><code>/api/v1/store/vectors/{id}/metadata</code></td><td>Update metadata without re-ingesting the vector</td></tr>
+  <tr><td><span class="badge b-del">DELETE</span><span class="badge b-auth">AUTH</span></td><td><code>/api/v1/store/vectors</code></td><td>Batch delete (alias of POST /store/delete)</td></tr>
+  <tr><td><span class="badge b-post">POST</span><span class="badge b-auth">AUTH</span></td><td><code>/api/v1/store/compact</code></td><td>Manual compaction: rewrite RVF excluding deleted</td></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/store/deleted</code></td><td>List tombstoned vector IDs</td></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/store/graph/stats</code></td><td>kNN graph health: nodes, edges, avg degree, orphans</td></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/store/graph/neighbors/{id}</code></td><td>k=16 nearest neighbors with similarity scores</td></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/delta/stream</code></td><td>Current store snapshot: epoch, vectors, witness head</td></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/delta/history</code></td><td>Full delta history since boot</td></tr>
+</table>
+</section>
+
+<!-- ── API Sensor ───────────────────────────────────────────── -->
+<section class="section" id="api-sensor">
+<h2>Sensor API Endpoints (17)</h2>
+<table>
+  <tr><th>Method</th><th>Path</th><th>Description</th></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/sensor/list</code></td><td>Active sensors: names, drivers, health</td></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/sensor/latest/{name}</code></td><td>Latest reading from a named sensor</td></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/sensor/stream</code></td><td>All channel readings: raw, normalized, quality code</td></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/sensor/store/status</code></td><td>Sensor embedding store metrics</td></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/sensor/gpio/pins</code></td><td>GPIO pin layout and assignments</td></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/sensor/embedding/latest</code></td><td>Latest 45-dim embedding vector</td></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/sensor/embedding/config</code></td><td>Embedding pipeline configuration</td></tr>
+  <tr><td><span class="badge b-put">PUT</span><span class="badge b-auth">AUTH</span></td><td><code>/api/v1/sensor/embedding/config</code></td><td>Update embedding config</td></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/sensor/drift/status</code></td><td>Drift detection: PH + ADWIN + ESN state</td></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/sensor/drift/history</code></td><td>Recent drift events ring buffer</td></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/sensor/actuators</code></td><td>Actuator outputs: state, duty cycle, events</td></tr>
+  <tr><td><span class="badge b-post">POST</span><span class="badge b-auth">AUTH</span></td><td><code>/api/v1/sensor/actuator/fire/{n}</code></td><td>Fire actuator N</td></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/sensor/reflex/rules</code></td><td>Reflex arc rules: triggers and actions</td></tr>
+  <tr><td><span class="badge b-put">PUT</span><span class="badge b-auth">AUTH</span></td><td><code>/api/v1/sensor/reflex/rules</code></td><td>Update reflex rules</td></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/sensor/coprocessor/status</code></td><td>HD gate coprocessor: baseline, threshold, stats</td></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/sensor/coprocessor/latest</code></td><td>Latest coprocessor reading</td></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/sensor/config</code></td><td>Full sensor subsystem configuration</td></tr>
+</table>
+</section>
+
+<!-- ── API Thermal ──────────────────────────────────────────── -->
+<section class="section" id="api-thermal">
+<h2>Thermal API Endpoints (13)</h2>
+<table>
+  <tr><th>Method</th><th>Path</th><th>Description</th></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/thermal/state</code></td><td>Temperature, zone, frequency, derivative, throttle flags</td></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/thermal/governor</code></td><td>Governor decision: demand, target, ceiling, turbo state</td></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/thermal/telemetry</code></td><td>Per-tick telemetry ring buffer</td></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/thermal/silicon-profile</code></td><td>Per-chip characterization results</td></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/thermal/accuracy</code></td><td>Boosted vs baseline mismatch tracker</td></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/thermal/dvfs-profile</code></td><td>Learned voltage/stability profile</td></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/thermal/turbo</code></td><td>Turbo burst scheduler state</td></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/thermal/coherence</code></td><td>Frequency/phase boundary correlation test</td></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/thermal/config</code></td><td>Governor config parameters</td></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/thermal/stats</code></td><td>Session statistics: zone/freq distribution</td></tr>
+  <tr><td><span class="badge b-put">PUT</span><span class="badge b-auth">AUTH</span></td><td><code>/api/v1/thermal/config</code></td><td>Update governor parameters</td></tr>
+  <tr><td><span class="badge b-post">POST</span><span class="badge b-auth">AUTH</span></td><td><code>/api/v1/thermal/characterize</code></td><td>Run silicon characterization (~30s)</td></tr>
+  <tr><td><span class="badge b-post">POST</span><span class="badge b-auth">AUTH</span></td><td><code>/api/v1/thermal/boost</code></td><td>Manual turbo burst request</td></tr>
+</table>
+</section>
+
+<!-- ── API Coherence ────────────────────────────────────────── -->
+<section class="section" id="api-coherence">
+<h2>Coherence API Endpoints (5)</h2>
+<table>
+  <tr><th>Method</th><th>Path</th><th>Description</th></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/coherence/profile</code></td><td>Current temporal coherence score and slice count</td></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/coherence/profile/history</code></td><td>Last 10 profiles (ring buffer)</td></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/coherence/phases</code></td><td>Detected phase boundaries with persistence count</td></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/coherence/orphans</code></td><td>Vectors with no kNN connections</td></tr>
+  <tr><td><span class="badge b-put">PUT</span><span class="badge b-auth">AUTH</span></td><td><code>/api/v1/coherence/config</code></td><td>Update temporal parameters</td></tr>
+</table>
+</section>
+
+<!-- ── API Cognitive ────────────────────────────────────────── -->
+<section class="section" id="api-cognitive">
+<h2>Cognitive API Endpoints (7)</h2>
+<table>
+  <tr><th>Method</th><th>Path</th><th>Description</th></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/cognitive/status</code></td><td>Epoch, tick count, SCS, chain validity</td></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/cognitive/snapshot</code></td><td>Full container snapshot (edges, evidence, SCS)</td></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/cognitive/witness</code></td><td>Latest receipt + chain verification</td></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/cognitive/witness/chain</code></td><td>All retained receipts (up to 1000)</td></tr>
+  <tr><td><span class="badge b-post">POST</span><span class="badge b-auth">AUTH</span></td><td><code>/api/v1/cognitive/tick</code></td><td>Force immediate cognitive tick</td></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/cognitive/config</code></td><td>Container configuration</td></tr>
+  <tr><td><span class="badge b-put">PUT</span><span class="badge b-auth">AUTH</span></td><td><code>/api/v1/cognitive/config</code></td><td>Update container configuration</td></tr>
+</table>
+</section>
+
+<!-- ── API Import ───────────────────────────────────────────── -->
+<section class="section" id="api-import">
+<h2>Import / Export Endpoints (3)</h2>
+<table>
+  <tr><th>Method</th><th>Path</th><th>Description</th></tr>
+  <tr><td><span class="badge b-post">POST</span><span class="badge b-auth">AUTH</span></td><td><code>/api/v1/store/import</code></td><td>Import .rvf from filesystem path (validates dim)</td></tr>
+  <tr><td><span class="badge b-post">POST</span><span class="badge b-auth">AUTH</span></td><td><code>/api/v1/store/export</code></td><td>Export store as .rvf to filesystem path</td></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/store/import/formats</code></td><td>Supported formats and dimension info</td></tr>
+</table>
+</section>
+
+<!-- ── API Security ─────────────────────────────────────────── -->
+<section class="section" id="api-security">
+<h2>Security &amp; Firmware Endpoints (8)</h2>
+<table>
+  <tr><th>Method</th><th>Path</th><th>Description</th></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/security/status</code></td><td>Auth method, protections, witness algorithm, build key status</td></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/security/build-key</code></td><td>Build key configuration and public key hex</td></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/firmware/status</code></td><td>A/B slot info, boot count, rollback state</td></tr>
+  <tr><td><span class="badge b-post">POST</span><span class="badge b-auth">AUTH</span></td><td><code>/api/v1/firmware/update</code></td><td>Ed25519-verified OTA update (X-Signature header or inline sig)</td></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/boot/measurements</code></td><td>Measured boot chain hashes (ADR-045 Software TEE)</td></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/wifi/status</code></td><td>WiFi connection state and saved networks</td></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/wifi/scan</code></td><td>Scan for available WiFi networks (calls nmcli)</td></tr>
+  <tr><td><span class="badge b-post">POST</span><span class="badge b-auth">AUTH</span></td><td><code>/api/v1/wifi/connect</code></td><td>Connect to WiFi network (ssid + password in JSON body)</td></tr>
+</table>
+</section>
+
+<!-- ── API Sync & Swarm ────────────────────────────────────── -->
+<section class="section" id="api-sync">
+<h2>Sync &amp; Swarm Endpoints (10)</h2>
+<table>
+  <tr><th>Method</th><th>Path</th><th>Description</th></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/store/sync?since_epoch=N</code></td><td>Delta pull &mdash; returns only vectors/deletions since epoch N</td></tr>
+  <tr><td><span class="badge b-post">POST</span><span class="badge b-auth">AUTH</span></td><td><code>/api/v1/store/sync</code></td><td>Delta push &mdash; ingest vectors + apply deletions from peer</td></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/sync/delta</code></td><td>ADR-040 delta pull &mdash; vectors/deletions since given epoch</td></tr>
+  <tr><td><span class="badge b-post">POST</span><span class="badge b-auth">AUTH</span></td><td><code>/api/v1/sync/delta</code></td><td>ADR-040 delta push &mdash; send vectors + deletions to peer</td></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/peers</code></td><td>List known multi-seed peers with last-seen timestamps</td></tr>
+  <tr><td><span class="badge b-post">POST</span><span class="badge b-auth">AUTH</span></td><td><code>/api/v1/peers/sync</code></td><td>Push vector sync to a peer seed</td></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/swarm/status</code></td><td>Peer count, discovery state, current epoch</td></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/swarm/peers</code></td><td>List known peers (alias for /peers)</td></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/sync/stats</code></td><td>Delta sync bandwidth metrics (vectors sent/received, bytes)</td></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/cluster/health</code></td><td>Cluster status: peer count, sync age, discovery state</td></tr>
+</table>
+<h3>Delta Sync Example</h3>
+<pre><span class="c"># Pull only changes since epoch 50</span>
+curl -sk "https://169.254.42.1:8443/api/v1/store/sync?since_epoch=50"
+<span class="c"># Response: {"is_delta":true, "vectors":[...], "deletions":[12,45], "current_epoch":73}</span>
+
+<span class="c"># Push changes to peer</span>
+curl -sk -X POST https://169.254.42.1:8443/api/v1/store/sync \
+  -H <span class="s">"Content-Type: application/json"</span> \
+  -d <span class="s">'{"vectors":[[1,[0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8]]],"deletions":[99],"source_device_id":"peer-uuid","source_epoch":30}'</span></pre>
+</section>
+
+<!-- ── API MCP ──────────────────────────────────────────────── -->
+<section class="section" id="api-mcp">
+<h2>MCP Proxy Endpoints &mdash; Port 8444 (12 tools)</h2>
+<p>All MCP communication uses JSON-RPC 2.0 via <code>POST /mcp</code> on port 8444 (plain HTTP). The session must be initialized before calling tools.</p>
+<table>
+  <tr><th>Method</th><th>Tool / Endpoint</th><th>Group</th><th>Description</th></tr>
+  <tr><td><span class="badge b-post">POST</span></td><td><code>initialize</code></td><td>&mdash;</td><td>Start MCP session, returns capabilities and server info</td></tr>
+  <tr><td><span class="badge b-post">POST</span></td><td><code>tools/list</code></td><td>&mdash;</td><td>List all 12 tools with JSON Schema input definitions</td></tr>
+  <tr><td><span class="badge b-post">POST</span></td><td><code>seed.status.get</code></td><td>Observe</td><td>Device status: uptime, vectors, epoch, pairing state</td></tr>
+  <tr><td><span class="badge b-post">POST</span></td><td><code>seed.policy.get</code></td><td>Observe</td><td>Current access policy, allowed groups, SHA-256 hash</td></tr>
+  <tr><td><span class="badge b-post">POST</span></td><td><code>seed.witness.get</code></td><td>Observe</td><td>Witness chain head, depth, epoch; optional verify</td></tr>
+  <tr><td><span class="badge b-post">POST</span></td><td><code>seed.memory.query</code></td><td>Memory</td><td>k-NN vector search with optional metadata filters</td></tr>
+  <tr><td><span class="badge b-post">POST</span><span class="badge b-auth">TASK</span></td><td><code>seed.memory.upsert</code></td><td>Memory</td><td>Ingest vector with metadata (returns task ID)</td></tr>
+  <tr><td><span class="badge b-post">POST</span></td><td><code>seed.rvf.container.list</code></td><td>Rvf</td><td>List mounted RVF containers</td></tr>
+  <tr><td><span class="badge b-post">POST</span></td><td><code>seed.rvf.kernel.list</code></td><td>Rvf</td><td>List available optimization kernels</td></tr>
+  <tr><td><span class="badge b-post">POST</span><span class="badge b-auth">TASK</span></td><td><code>seed.rvf.kernel.call</code></td><td>Rvf</td><td>Execute RVF kernel (returns task ID)</td></tr>
+  <tr><td><span class="badge b-post">POST</span></td><td><code>seed.gpio.read</code></td><td>Gpio</td><td>Read GPIO pin value (pin must be in allowlist)</td></tr>
+  <tr><td><span class="badge b-post">POST</span><span class="badge b-auth">TASK</span></td><td><code>seed.gpio.write</code></td><td>Gpio</td><td>Write GPIO pin value (pin must be in allowlist)</td></tr>
+  <tr><td><span class="badge b-post">POST</span></td><td><code>seed.swarm.status</code></td><td>Swarm</td><td>Swarm mode: peer count, discovery state, epoch</td></tr>
+  <tr><td><span class="badge b-post">POST</span></td><td><code>seed.swarm.peers.list</code></td><td>Swarm</td><td>List discovered peer seeds with last-seen timestamps</td></tr>
+  <tr><td><span class="badge b-post">POST</span></td><td><code>resources/list</code></td><td>&mdash;</td><td>List 4 readable resources (status, store, witness, thermal)</td></tr>
+  <tr><td><span class="badge b-post">POST</span></td><td><code>resources/read</code></td><td>&mdash;</td><td>Read a resource by URI</td></tr>
+  <tr><td><span class="badge b-post">POST</span></td><td><code>prompts/list</code></td><td>&mdash;</td><td>List 3 guided prompts (diagnose, gpio setup, run kernel)</td></tr>
+  <tr><td><span class="badge b-post">POST</span></td><td><code>prompts/get</code></td><td>&mdash;</td><td>Expand a prompt template with arguments</td></tr>
+  <tr><td><span class="badge b-post">POST</span></td><td><code>tasks/list</code></td><td>&mdash;</td><td>List active/completed async tasks</td></tr>
+  <tr><td><span class="badge b-post">POST</span></td><td><code>tasks/get</code></td><td>&mdash;</td><td>Get task status and result by ID</td></tr>
+  <tr><td><span class="badge b-post">POST</span></td><td><code>tasks/cancel</code></td><td>&mdash;</td><td>Cancel a running task</td></tr>
+</table>
+<h3>Wire Format</h3>
+<pre><span class="c"># Request:</span>
+{"jsonrpc":"2.0","method":"tools/call","id":3,"params":{"name":"seed.status.get","arguments":{}}}
+
+<span class="c"># Response:</span>
+{"jsonrpc":"2.0","result":{"content":[{"type":"text","text":"{\"deviceId\":\"...\",\"uptimeSecs\":120,...}"}]},"id":3}
+
+<span class="c"># Policy denied:</span>
+{"jsonrpc":"2.0","error":{"code":-32001,"message":"Tool denied by policy","data":{"tool":"seed.gpio.read","policyHash":"a1b2..."}},"id":4}</pre>
+
+<h3>Headers</h3>
+<table>
+  <tr><th>Header</th><th>Direction</th><th>Description</th></tr>
+  <tr><td><code>X-MCP-Session</code></td><td>Response</td><td>Session ID (SHA-256 of device ID + timestamp)</td></tr>
+  <tr><td><code>Origin</code></td><td>Request</td><td>Validated for DNS rebinding protection. Allowed: localhost, 169.254.42.1, cognitum.local, file://</td></tr>
+</table>
+</section>
+
+<!-- ── API Other ────────────────────────────────────────────── -->
+<section class="section" id="api-other">
+<h2>Upgrade &amp; Other Endpoints (2)</h2>
+<table>
+  <tr><th>Method</th><th>Path</th><th>Description</th></tr>
+  <tr><td><span class="badge b-get">GET</span></td><td><code>/api/v1/upgrade/status</code></td><td>Running firmware version and build target</td></tr>
+  <tr><td><span class="badge b-post">POST</span><span class="badge b-auth">AUTH</span></td><td><code>/api/v1/upgrade/apply</code></td><td>Upload new binary (octet-stream body)</td></tr>
+</table>
+</section>
+
+<!-- ── Hardware ─────────────────────────────────────────────── -->
+<section class="section" id="hardware">
+<h2>Hardware</h2>
+<table>
+  <tr><th>Component</th><th>Specification</th></tr>
+  <tr><td>SoC</td><td>Quad-core Cortex-A53 @ 1 GHz (overclockable to 1.3 GHz)</td></tr>
+  <tr><td>RAM</td><td>512 MB LPDDR2</td></tr>
+  <tr><td>WiFi</td><td>2.4 GHz 802.11b/g/n</td></tr>
+  <tr><td>Bluetooth</td><td>BLE 4.2</td></tr>
+  <tr><td>USB</td><td>1x Micro-USB OTG (data), 1x Micro-USB (power only)</td></tr>
+  <tr><td>GPIO</td><td>40-pin header (I2C, SPI, UART)</td></tr>
+  <tr><td>Storage</td><td>microSD (16-32 GB recommended)</td></tr>
+</table>
+
+<h3>GPIO Pin Assignments</h3>
+<table>
+  <tr><th>Pin</th><th>GPIO</th><th>Function</th></tr>
+  <tr><td>3, 5</td><td>2, 3</td><td>I2C SDA/SCL (sensor expansion)</td></tr>
+  <tr><td>8, 10</td><td>14, 15</td><td>UART TX/RX (serial console / coprocessor)</td></tr>
+  <tr><td>11</td><td>17</td><td>Status LED (heartbeat)</td></tr>
+  <tr><td>13</td><td>27</td><td>Factory reset button (hold 10s)</td></tr>
+  <tr><td>19, 21, 23, 24</td><td>10, 9, 11, 8</td><td>SPI (sensor expansion)</td></tr>
+</table>
+
+<h3>Performance Benchmarks (20k vectors, dim=8)</h3>
+<table>
+  <tr><th>Metric</th><th>Value</th></tr>
+  <tr><td>Binary size</td><td>2.27 MB (stripped ARM ELF)</td></tr>
+  <tr><td>RSS memory</td><td>7.5 MB (20k vectors + sensor + temporal)</td></tr>
+  <tr><td>API response (avg)</td><td>54 ms (TLS)</td></tr>
+  <tr><td>k-NN query (k=10)</td><td>85 ms</td></tr>
+  <tr><td>Ingest 100 vectors</td><td>84 ms</td></tr>
+  <tr><td>kNN graph rebuild (20k, k=16)</td><td>72 s (batched, API stays responsive)</td></tr>
+  <tr><td>Startup (20k replay)</td><td>&lt; 1 s</td></tr>
+</table>
+</section>
+
+<!-- ── Security ─────────────────────────────────────────────── -->
+<section class="section" id="security">
+<h2>Security</h2>
+<table>
+  <tr><th>Layer</th><th>Mechanism</th></tr>
+  <tr><td>Transport</td><td>TLS 1.2+ with self-signed certificate; mTLS auto-enabled when client CA exists</td></tr>
+  <tr><td>Authentication</td><td>Pairing token (persistent across reboots) + GCRA rate limiter with auth-failure blocking</td></tr>
+  <tr><td>Signing</td><td>Ed25519 device key (ring library, no OpenSSL)</td></tr>
+  <tr><td>Witness chain</td><td>SHA-256 cryptographic hash chain (backward-compatible with legacy XOR/add)</td></tr>
+  <tr><td>OTA firmware</td><td>Ed25519 signature verification &mdash; detached (<code>X-Signature</code> header) or inline (<code>X-Signed: true</code>)</td></tr>
+  <tr><td>Build key</td><td>Auto-loaded from <code>/var/lib/cognitum/tls/build-key.pub</code> or <code>./build-key.pub</code></td></tr>
+  <tr><td>Root filesystem</td><td>Squashfs (structurally immutable)</td></tr>
+  <tr><td>Process isolation</td><td>systemd hardening (NoNewPrivileges, ProtectSystem) + seccomp-BPF syscall filter</td></tr>
+  <tr><td>Path validation</td><td>Canonicalize + allowlist prevents directory traversal</td></tr>
+  <tr><td>Sleep prevention</td><td>5-layer USB keep-alive (kernel, gadget, watchdog, keepalive, masked sleep)</td></tr>
+  <tr><td>Anomaly detection</td><td>HD Gate + drift detection + temporal fingerprint</td></tr>
+  <tr><td>Sync</td><td>Epoch-based delta sync &mdash; only changed vectors/deletions transferred</td></tr>
+</table>
+
+<h3>Witness Chain Verification</h3>
+<p>Every store mutation (ingest, delete, compact, metadata update) appends a <strong>SHA-256</strong> witness hash: <code>SHA-256(prev_hash || entry_data)</code>. The chain is tamper-evident &mdash; flipping any byte in any entry breaks all subsequent hashes.</p>
+<pre><span class="c"># Verify the full witness chain</span>
+curl -sk -X POST https://169.254.42.1:8443/api/v1/witness/verify
+<span class="c"># {"valid":true, "algorithm":"sha256", "head":"a1b2c3...", "entries_verified":20000}</span></pre>
+
+<h3>OTA Firmware Verification</h3>
+<p>When a build key is configured, firmware updates require a valid Ed25519 signature. Two modes are supported:</p>
+<pre><span class="c"># Mode 1: Detached signature (X-Signature header, hex-encoded)</span>
+curl -sk -X POST https://169.254.42.1:8443/api/v1/firmware/update \
+  -H <span class="s">"X-Signature: a1b2c3d4..."</span> \
+  --data-binary @cognitum-agent
+
+<span class="c"># Mode 2: Inline signature (last 64 bytes of body)</span>
+cat cognitum-agent signature.bin | \
+curl -sk -X POST https://169.254.42.1:8443/api/v1/firmware/update \
+  -H <span class="s">"X-Signed: true"</span> \
+  --data-binary @-</pre>
+
+<h3>mTLS Auto-Enable</h3>
+<p>If a client CA certificate exists at the well-known path, mTLS is automatically enabled in optional mode. No flag needed.</p>
+<pre><span class="c"># Production: /var/lib/cognitum/tls/client-ca.pem</span>
+<span class="c"># Virtual:    ./client-ca.pem</span>
+
+<span class="c"># Check mTLS status</span>
+curl -sk https://169.254.42.1:8443/api/v1/security/status | jq .mtls_active</pre>
+</section>
+
+<!-- ── File Transfer ────────────────────────────────────────── -->
+<section class="section" id="file-transfer">
+<h2>Getting Files Onto the Seed</h2>
+<p>The USB drive (<code>COGNITUM</code>) is <strong>read-only</strong>. Use these methods to transfer files:</p>
+
+<h3>SCP (Secure Copy)</h3>
+<pre><span class="c"># Over USB</span>
+scp myfile.rvf genesis@169.254.42.1:~/
+
+<span class="c"># Over WiFi</span>
+scp myfile.rvf genesis@cognitum.local:~/</pre>
+
+<h3>Typical Import Workflow</h3>
+<pre><span class="c"># 1. Copy .rvf file to the Seed</span>
+scp data.rvf genesis@169.254.42.1:~/
+
+<span class="c"># 2. Import via API</span>
+curl -sk -X POST https://169.254.42.1:8443/api/v1/store/import \
+  -H <span class="s">"Content-Type: application/json"</span> \
+  -d <span class="s">'{"path": "/home/genesis/data.rvf"}'</span>
+
+<span class="c"># 3. Verify</span>
+curl -sk https://169.254.42.1:8443/api/v1/store/status</pre>
+
+<div class="tip"><strong>Tip:</strong> Write endpoints require a bearer token. <a href="#pairing">Pair first</a> to receive a token. For curl, add <code>-H 'Authorization: Bearer &lt;token&gt;'</code>.</div>
+</section>
+
+<!-- ── WiFi Setup ───────────────────────────────────────────── -->
+<section class="section" id="wifi-setup">
+<h2>WiFi Setup</h2>
+<p>Configure WiFi to access the Seed wirelessly from any device on your network.</p>
+
+<h3>Browser Setup (when connected via USB)</h3>
+<div class="card" style="margin-bottom:16px">
+  <div style="display:flex;gap:8px;align-items:center;margin-bottom:12px">
+    <button class="btn btn-sm btn-p" onclick="wifiScan()" id="wifiScanBtn">Scan for Networks</button>
+    <span id="wifiScanStatus" style="font-size:12px;color:var(--t3)"></span>
+  </div>
+  <div id="wifiNetworks" style="display:none;margin-bottom:12px">
+    <table id="wifiTable">
+      <tr><th>Network</th><th>Signal</th><th>Security</th><th></th></tr>
+    </table>
+  </div>
+  <div id="wifiConnectForm" style="display:none;margin-bottom:12px">
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <strong id="wifiSelectedSSID" style="font-size:14px"></strong>
+      <input type="password" id="wifiPassword" placeholder="Password" style="flex:1;min-width:180px;padding:8px 12px;background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--t1);font-family:var(--mono);font-size:13px">
+      <button class="btn btn-sm btn-p" onclick="wifiConnect()">Connect</button>
+    </div>
+  </div>
+  <div id="wifiResult" style="display:none;padding:10px;border-radius:6px;font-size:13px;margin-bottom:8px"></div>
+  <div id="wifiCurrentStatus"></div>
+</div>
+
+<h3>SSH Setup</h3>
+<pre><span class="c"># Connect to WiFi</span>
+sudo nmcli device wifi connect <span class="s">"YourNetwork"</span> password <span class="s">"YourPassword"</span>
+
+<span class="c"># Verify and note IP</span>
+ip -4 addr show wlan0 | grep inet
+
+<span class="c"># Add multiple networks (auto-connects to whichever is available)</span>
+sudo nmcli device wifi connect <span class="s">"Office-WiFi"</span> password <span class="s">"officepass"</span>
+
+<span class="c"># List / remove saved networks</span>
+nmcli connection show
+sudo nmcli connection delete <span class="s">"Office-WiFi"</span></pre>
+
+<h3>Manage Saved Networks</h3>
+<div class="card" style="margin-bottom:16px">
+  <div style="display:flex;gap:8px;align-items:center;margin-bottom:12px">
+    <button class="btn btn-sm btn-p" onclick="wifiLoadStatus()">Refresh Status</button>
+  </div>
+  <div id="wifiSavedNetworks"></div>
+</div>
+<p>WiFi credentials persist across firmware updates (stored on the data partition). The Seed does not bridge USB and WiFi traffic (network isolation).</p>
+</section>
+
+<!-- ── Updates ──────────────────────────────────────────────── -->
+<section class="section" id="updates">
+<h2>Firmware Updates</h2>
+<p>The Seed uses A/B slot partitioning. Updates write to the inactive slot. If the API doesn't respond within 30 seconds after reboot, the boot guard rolls back automatically after 3 failed attempts.</p>
+
+<h3>Quick Deploy (binary only)</h3>
+<pre><span class="c"># Stop, copy, restart</span>
+ssh genesis@cognitum.local <span class="s">"sudo systemctl stop cognitum-agent"</span>
+scp cognitum-agent genesis@cognitum.local:~/
+ssh genesis@cognitum.local \
+  <span class="s">"sudo cp ~/cognitum-agent /opt/cognitum/cognitum-agent && \
+   sudo chmod 755 /opt/cognitum/cognitum-agent && \
+   sudo systemctl start cognitum-agent"</span></pre>
+
+<h3>Partition Layout</h3>
+<table>
+  <tr><th>Partition</th><th>Type</th><th>Size</th><th>Purpose</th></tr>
+  <tr><td>p1 (boot)</td><td>FAT32</td><td>128 MB</td><td>Kernel, DTB, boot config</td></tr>
+  <tr><td>p2 (slot-a)</td><td>squashfs</td><td>300 MB</td><td>Root filesystem</td></tr>
+  <tr><td>p3 (slot-b)</td><td>squashfs</td><td>300 MB</td><td>OTA alternate root</td></tr>
+  <tr><td>p4 (data)</td><td>ext4</td><td>Remaining</td><td>Vectors, keys, configs, logs</td></tr>
+</table>
+</section>
+
+<!-- ── Troubleshooting ─────────────────────────────────────── -->
+<section class="section" id="troubleshoot">
+<h2>Troubleshooting</h2>
+
+<h3>Device not detected via USB</h3>
+<p>Use the <strong>USB data port</strong> (not power-only). Check for the <code>COGNITUM</code> drive. If USB Ethernet doesn't appear, SSH via WiFi and check: <code>cat /sys/kernel/config/usb_gadget/cognitum/UDC</code> (should show <code>3f980000.usb</code>).</p>
+
+<h3>401 Unauthorized / 403 Forbidden on write endpoints</h3>
+<p><strong>401</strong>: Missing or invalid bearer token. Go to <a href="#pairing">Pairing</a> and pair your client. The guide saves the token to <code>localStorage</code> automatically. For CLI, include <code>-H 'Authorization: Bearer &lt;token&gt;'</code>.</p>
+<p><strong>403</strong>: The pairing window is not open, or the request did not come from the USB interface. Open the window first with <code>POST /api/v1/pair/window</code>.</p>
+
+<h3>TLS certificate warning</h3>
+<p>Expected &mdash; the device uses a self-signed certificate. Use <code>-k</code> with curl or <code>verify=False</code> in Python.</p>
+
+<h3>409 on import</h3>
+<p>The <code>.rvf</code> file has a different vector dimension than the store. Check with <code>GET /api/v1/store/import/formats</code>. To change dimension, see <a href="#howto-dimension">How-To: Change Dimension</a>.</p>
+
+<h3>Sensor endpoints return 404</h3>
+<p>Sensor endpoints require the optimizer loop to be running. In <code>--virtual</code> mode (localhost dev), only core + thermal endpoints are available. Deploy to Pi or run without <code>--virtual</code>.</p>
+
+<h3>Device goes to sleep</h3>
+<p>Check that <code>g_ether</code> is not loaded: <code>lsmod | grep g_ether</code>. If loaded, blacklist it and reboot.</p>
+
+<h3>Recovery</h3>
+<p>Hold the factory reset button (GPIO 27) for 10+ seconds to wipe data and regenerate identity. Or use <a href="https://connect.raspberrypi.com" target="_blank">Raspberry Pi Connect</a> for remote access.</p>
+</section>
+
+</main>
+</div>
+
+<script>
+var BASE='';
+var dot=document.getElementById('statusDot');
+var txt=document.getElementById('statusText');
+var baseInput=document.getElementById('baseInput');
+var WIFI_ADDRS=[/*__WIFI_ADDRS__*/];
+
+var CANDIDATES=[];
+WIFI_ADDRS.forEach(function(ip){CANDIDATES.push({url:'http://'+ip,proto:'http'})});
+WIFI_ADDRS.forEach(function(ip){CANDIDATES.push({url:'https://'+ip+':8443',proto:'https'})});
+CANDIDATES.push({url:'http://169.254.42.1',proto:'http'});
+CANDIDATES.push({url:'https://169.254.42.1:8443',proto:'https'});
+CANDIDATES.push({url:'https://cognitum.local:8443',proto:'https'});
+
+if(window.location.protocol==='https:'||window.location.protocol==='http:'){
+  BASE=window.location.origin;baseInput.value=window.location.host;
+  dot.className='dot on';txt.textContent='Connected';refreshDashboard();
+}else{
+  txt.textContent='Searching...';var found=false;var probesDone=0;
+  function probeGuide(c){var start=Date.now();var done=false;var img=new Image();
+    var timer=setTimeout(function(){if(done)return;done=true;probesDone++;
+      if(probesDone>=CANDIDATES.length&&!found){dot.className='dot off';txt.textContent='Not found \u2014 enter IP';}},4000);
+    img.onload=function(){if(done)return;done=true;clearTimeout(timer);if(!found){found=true;connectWith(c.url);}};
+    img.onerror=function(){if(done)return;done=true;clearTimeout(timer);
+      if(c.proto==='http'&&Date.now()-start<1500&&!found){found=true;connectWith(c.url);return;}
+      probesDone++;if(probesDone>=CANDIDATES.length&&!found){dot.className='dot off';txt.textContent='Not found \u2014 enter IP';}};
+    img.src=c.url+'/api/v1/status?_cb='+Date.now();
+  }
+  CANDIDATES.forEach(probeGuide);
+  var retryCount=0;var retryInterval=setInterval(function(){
+    if(found||retryCount>=12){clearInterval(retryInterval);return;}retryCount++;probesDone=0;
+    CANDIDATES.forEach(function(c){if(c.proto==='http')probeGuide(c);else probesDone++;});
+  },5000);
+}
+
+function connectWith(url){BASE=url;baseInput.value=url.replace(/^https?:\/\//,'');dot.className='dot on';txt.textContent='Connected';refreshDashboard();}
+function connectTo(){var addr=baseInput.value.trim();if(!addr)return;
+  if(addr.indexOf('://')===-1)addr='http://'+addr;if(addr.match(/^https:\/\/[^:\/]+$/))addr+=':8443';
+  BASE=addr;dot.className='dot';txt.textContent='Connecting...';
+  var img=new Image();var start=Date.now();var done=false;
+  var timer=setTimeout(function(){if(done)return;done=true;dot.className='dot off';txt.textContent='Timeout';},5000);
+  img.onload=function(){if(done)return;done=true;clearTimeout(timer);dot.className='dot on';txt.textContent='Connected';refreshDashboard();};
+  img.onerror=function(){if(done)return;done=true;clearTimeout(timer);
+    if(Date.now()-start<1500){dot.className='dot on';txt.textContent='Connected';refreshDashboard();}
+    else{dot.className='dot off';txt.textContent='Failed \u2014 check IP or accept cert';}};
+  img.src=BASE+'/api/v1/status?_cb='+Date.now();
+}
+baseInput.addEventListener('keydown',function(e){if(e.key==='Enter')connectTo();});
+
+function setActive(el){document.querySelectorAll('.nav-link').forEach(function(n){n.classList.remove('active')});el.classList.add('active');}
+function toggleTry(h){h.nextElementSibling.classList.toggle('open');}
+
+function apiCall(path,outId,method,body){
+  var el=document.getElementById(outId);
+  if(!BASE){el.className='try-out error';el.textContent='Not connected. Enter IP in the top bar and click Connect.';return;}
+  el.className='try-out loading';el.textContent='Loading...';
+  var xhr=new XMLHttpRequest();xhr.timeout=10000;xhr.open(method||'GET',BASE+path,true);
+  if(body)xhr.setRequestHeader('Content-Type','application/json');
+  var token=localStorage.getItem('cognitum_token');
+  if(token)xhr.setRequestHeader('Authorization','Bearer '+token);
+  xhr.onload=function(){
+    if(xhr.status===401){el.className='try-out error';el.textContent='401 Unauthorized \u2014 pair first (Pairing section).\n\n'+xhr.responseText;return;}
+    try{el.className='try-out';el.textContent=JSON.stringify(JSON.parse(xhr.responseText),null,2);}catch(e){el.className='try-out';el.textContent=xhr.responseText;}};
+  xhr.onerror=function(){el.className='try-out error';el.textContent='Connection failed.\nUsing: '+BASE+'\nAccept the self-signed cert first: open '+BASE+'/api/v1/status in a new tab.';};
+  xhr.ontimeout=function(){el.className='try-out error';el.textContent='Timed out.\nUsing: '+BASE;};
+  xhr.send(body?JSON.stringify(body):null);
+}
+
+function fmtUp(s){if(s<60)return s+'s';if(s<3600)return Math.floor(s/60)+'m';if(s<86400)return Math.floor(s/3600)+'h '+Math.floor((s%3600)/60)+'m';return Math.floor(s/86400)+'d '+Math.floor((s%86400)/3600)+'h';}
+function fmtB(b){if(b<1024)return b+' B';if(b<1048576)return(b/1024).toFixed(1)+' KB';return(b/1048576).toFixed(2)+' MB';}
+
+function xhrGet(url,cb){var x=new XMLHttpRequest();x.timeout=5000;x.open('GET',url,true);var tk=localStorage.getItem('cognitum_token');if(tk)x.setRequestHeader('Authorization','Bearer '+tk);x.onload=function(){try{cb(JSON.parse(x.responseText));}catch(e){cb(null);}};x.onerror=x.ontimeout=function(){cb(null);};x.send();}
+
+function refreshDashboard(){
+  if(!BASE)return;var results=[null,null,null,null];var done=0;
+  ['/api/v1/status','/api/v1/thermal/state','/api/v1/coherence/profile','/api/v1/sensor/drift/status'].forEach(function(p,i){
+    xhrGet(BASE+p,function(d){results[i]=d;done++;if(done===4)processDash(results);});
+  });
+}
+function processDash(r){
+  var s=r[0],th=r[1],co=r[2],dr=r[3];
+  if(s){dot.className='dot on';txt.textContent='Connected';document.getElementById('liveStatus').style.display='block';
+    document.getElementById('cardVectors').innerHTML=s.total_vectors.toLocaleString();
+    document.getElementById('cardEpoch').innerHTML=s.epoch;
+    document.getElementById('cardUptime').innerHTML=fmtUp(s.uptime_secs);
+    document.getElementById('lsDeviceId').textContent=s.device_id;
+    document.getElementById('lsDimension').textContent=s.dimension;
+    document.getElementById('lsStoreSize').textContent=fmtB(s.file_size_bytes);
+    document.getElementById('lsPaired').textContent=s.paired?'Yes':'No';
+    document.getElementById('lsPaired').className='val '+(s.paired?'good':'');
+  }
+  if(th){document.getElementById('cardTemp').innerHTML=th.temp_c.toFixed(1)+'\u00B0C <small>'+th.zone+'</small>';
+    document.getElementById('lsFreq').textContent=th.freq_mhz+' MHz';
+    var z=document.getElementById('lsZone');z.textContent=th.zone+' ('+th.temp_c.toFixed(1)+'\u00B0C)';
+    z.className='val '+(th.zone==='Cool'?'good':th.zone==='Warm'?'warn':'bad');}
+  if(co&&co.temporal_coherence!=null)document.getElementById('lsCoherence').textContent=co.temporal_coherence.toFixed(3);
+  if(dr){var d=document.getElementById('lsDrift');d.textContent=dr.drift_detected?'DETECTED':'None';d.className='val '+(dr.drift_detected?'bad':'good');}
+  if(!s){dot.className='dot off';txt.textContent='Not connected';}
+}
+setInterval(refreshDashboard,5000);
+
+// Search
+function filterSections(){
+  var q=document.getElementById('searchBox').value.toLowerCase().trim();
+  document.querySelectorAll('.section').forEach(function(sec){
+    if(!q){sec.classList.remove('hidden');return;}
+    sec.classList.toggle('hidden',sec.textContent.toLowerCase().indexOf(q)===-1);
+  });
+  document.querySelectorAll('.nav-link').forEach(function(n){
+    var href=n.getAttribute('href');if(!href)return;
+    var sec=document.querySelector(href);
+    if(sec)n.style.display=sec.classList.contains('hidden')?'none':'';
+  });
+}
+
+// Scroll highlight
+var sections=document.querySelectorAll('.section');
+window.addEventListener('scroll',function(){
+  var sp=window.scrollY;sections.forEach(function(sec){
+    if(sp>=sec.offsetTop-100&&sp<sec.offsetTop+sec.offsetHeight){
+      document.querySelectorAll('.nav-link').forEach(function(n){n.classList.remove('active')});
+      var l=document.querySelector('.nav-link[href="#'+sec.id+'"]');if(l)l.classList.add('active');
+    }
+  });
+},true);
+
+// WiFi
+var _wifiSSID='';
+function wifiScan(){if(!BASE){alert('Connect first');return;}
+  var btn=document.getElementById('wifiScanBtn');var st=document.getElementById('wifiScanStatus');
+  btn.disabled=true;st.textContent='Scanning...';
+  var hdr={};var _t=localStorage.getItem('cognitum_token');if(_t)hdr['Authorization']='Bearer '+_t;
+  fetch(BASE+'/api/v1/wifi/scan',{headers:hdr}).then(function(r){return r.json()}).then(function(d){
+    btn.disabled=false;if(d.error){st.textContent='Error: '+d.error;return;}
+    st.textContent=(d.count||0)+' networks';var t=document.getElementById('wifiTable');
+    while(t.rows.length>1)t.deleteRow(1);(d.networks||[]).sort(function(a,b){return b.signal-a.signal}).forEach(function(n){
+      var r=t.insertRow();r.insertCell().textContent=n.ssid;
+      r.insertCell().innerHTML='<span style="font-family:var(--mono);font-size:11px">'+(n.signal>=75?'\u2588\u2588\u2588\u2588':n.signal>=50?'\u2588\u2588\u2588\u2591':n.signal>=25?'\u2588\u2588\u2591\u2591':'\u2588\u2591\u2591\u2591')+'</span> '+n.signal+'%';
+      r.insertCell().textContent=n.security||'Open';var c=r.insertCell();var b=document.createElement('button');
+      b.className='btn btn-sm btn-p';b.textContent='Select';b.onclick=(function(s){return function(){wifiSelect(s)};})(n.ssid);c.appendChild(b);
+    });document.getElementById('wifiNetworks').style.display='block';wifiLoadStatus();
+  }).catch(function(e){btn.disabled=false;st.textContent='Failed: '+e.message;});
+}
+function wifiSelect(s){_wifiSSID=s;document.getElementById('wifiSelectedSSID').textContent=s;
+  document.getElementById('wifiConnectForm').style.display='block';document.getElementById('wifiPassword').value='';
+  document.getElementById('wifiPassword').focus();document.getElementById('wifiResult').style.display='none';}
+function wifiConnect(){if(!_wifiSSID)return;var pw=document.getElementById('wifiPassword').value;
+  var r=document.getElementById('wifiResult');r.style.display='block';r.style.background='var(--cyan-d)';r.textContent='Connecting to '+_wifiSSID+'...';
+  var wh={'Content-Type':'application/json'};var _wt=localStorage.getItem('cognitum_token');if(_wt)wh['Authorization']='Bearer '+_wt;
+  fetch(BASE+'/api/v1/wifi/connect',{method:'POST',headers:wh,body:JSON.stringify({ssid:_wifiSSID,password:pw})})
+  .then(function(r){return r.json()}).then(function(d){
+    if(d.connected){r.style.background='rgba(107,203,119,0.15)';r.style.color='#6bcb77';
+      r.innerHTML='Connected to <strong>'+d.ssid+'</strong>'+(d.ip_address?' \u2014 IP: <code>'+d.ip_address+'</code>':'');
+      document.getElementById('wifiConnectForm').style.display='none';wifiLoadStatus();
+    }else{r.style.background='rgba(231,76,60,0.15)';r.style.color='#e74c3c';r.textContent='Failed: '+(d.error||'unknown');}
+  }).catch(function(e){r.style.background='rgba(231,76,60,0.15)';r.style.color='#e74c3c';r.textContent='Error: '+e.message;});
+}
+function wifiLoadStatus(){if(!BASE)return;var _wsh={};var _wst=localStorage.getItem('cognitum_token');if(_wst)_wsh['Authorization']='Bearer '+_wst;fetch(BASE+'/api/v1/wifi/status',{headers:_wsh}).then(function(r){return r.json()}).then(function(d){
+  var el=document.getElementById('wifiCurrentStatus');
+  if(d.error){el.innerHTML='<div style="padding:10px;background:rgba(240,165,0,0.1);border-radius:6px;font-size:13px"><strong style="color:#f0a500">WiFi API not available</strong> \u2014 update firmware for browser WiFi setup.</div>';return;}
+  if(d.state==='connected'){el.innerHTML='<div style="padding:10px;background:rgba(107,203,119,0.1);border-radius:6px;font-size:13px"><strong style="color:#6bcb77">Connected:</strong> '+(d.connection||'?')+(d.ip_address?' \u2014 <code>'+d.ip_address+'</code>':'')+'</div>';}
+  else{el.innerHTML='<div style="padding:10px;background:rgba(240,165,0,0.1);border-radius:6px;font-size:13px"><strong style="color:#f0a500">Not connected</strong> \u2014 scan and select a network above</div>';}
+}).catch(function(){});}
+
+// === Tabs ===
+function showTab(group,idx,el){
+  var tabs=el.parentElement.querySelectorAll('.tab');
+  tabs.forEach(function(t){t.classList.remove('active')});el.classList.add('active');
+  var contents=el.closest('.section').querySelectorAll('.tab-content.'+group);
+  contents.forEach(function(c,i){c.classList.toggle('active',i===idx)});
+}
+
+// === File Transfer ===
+function doUpload(){
+  var st=document.getElementById('uploadStatus');var out=document.getElementById('uploadResult');
+  var raw=document.getElementById('uploadVectors').value.trim();
+  if(!raw){st.textContent='';out.style.display='block';out.className='try-out error';out.textContent='Textarea is empty. Click "Load Sample" first or paste vector JSON.';return;}
+  try{
+    var arr=JSON.parse(raw);
+    var dedup=document.getElementById('uploadDedup').checked;
+    var body={vectors:arr};if(dedup)body.dedup=true;
+    st.textContent='Ingesting '+arr.length+' vectors...';out.style.display='block';out.className='try-out loading';out.textContent='Sending...';
+    apiCallRaw('/api/v1/store/ingest','POST',body,function(ok,data){
+      st.textContent=ok?'Done':'Failed';out.className='try-out'+(ok?'':' error');out.textContent=data;});
+  }catch(e){st.textContent='';out.style.display='block';out.className='try-out error';out.textContent='Invalid JSON: '+e.message;}
+}
+function loadSampleVectors(){
+  var vectors=[];for(var i=0;i<100;i++){var v=[];for(var j=0;j<8;j++)v.push(Math.round(Math.random()*1000)/1000);vectors.push([0,v]);}
+  document.getElementById('uploadVectors').value=JSON.stringify(vectors);
+  document.getElementById('uploadStatus').textContent='Loaded 100 vectors — click Ingest to send';
+}
+function doDownload(){
+  var st=document.getElementById('downloadStatus');var out=document.getElementById('downloadResult');
+  if(!BASE){st.textContent='Not connected';return;}
+  st.textContent='Fetching...';
+  xhrGet(BASE+'/api/v1/store/sync',function(d){
+    if(!d){st.textContent='Failed';out.style.display='block';out.className='try-out error';out.textContent='Could not fetch vectors';return;}
+    var blob=new Blob([JSON.stringify(d,null,2)],{type:'application/json'});
+    var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='cognitum-vectors-'+Date.now()+'.json';a.click();
+    st.textContent='Downloaded';out.style.display='block';out.className='try-out';out.textContent='Saved '+JSON.stringify(d).length+' bytes';
+  });
+}
+function doExportRvf(){
+  var path=document.getElementById('exportPath').value.trim();
+  var st=document.getElementById('downloadStatus');var out=document.getElementById('downloadResult');
+  if(!path){st.textContent='Enter a path';return;}
+  st.textContent='Exporting...';out.style.display='block';out.className='try-out loading';out.textContent='Exporting to '+path+'...';
+  apiCallRaw('/api/v1/store/export','POST',{path:path},function(ok,data){
+    st.textContent=ok?'Exported':'Failed';out.className='try-out'+(ok?'':' error');out.textContent=data;});
+}
+function updateScpCommands(){
+  var f=document.getElementById('scpLocalPath').value.trim()||'myfile.rvf';
+  var h=document.getElementById('scpHost').value.trim()||'169.254.42.1';
+  var r=document.getElementById('scpRemotePath').value.trim()||'/home/genesis/';
+  var fname=f.split('/').pop().split('\\').pop();
+  var rpath=r.endsWith('/')?r+fname:r;
+  document.getElementById('scpCommands').innerHTML=
+    '<span class="c"># 1. Copy file to Seed</span>\nscp '+f+' genesis@'+h+':'+r+'\n\n'+
+    '<span class="c"># 2. Import via API</span>\ncurl -sk -X POST https://'+h+':8443/api/v1/store/import \\\n'+
+    '  -H \'Content-Type: application/json\' \\\n  -d \'{"path":"'+rpath+'"}\'\n\n'+
+    '<span class="c"># 3. Verify</span>\ncurl -sk https://'+h+':8443/api/v1/store/status';
+}
+
+// === Store Operations ===
+function doQuery(){
+  var raw=document.getElementById('qVector').value.trim();
+  var k=parseInt(document.getElementById('qK').value)||10;
+  var metric=document.getElementById('qMetric').value;
+  var out=document.getElementById('queryResult');
+  try{var vec=raw.split(',').map(function(s){return parseFloat(s.trim())});
+    if(vec.some(isNaN)){out.style.display='block';out.className='try-out error';out.textContent='Invalid vector components';return;}
+    var body={vector:vec,k:k};if(metric!=='cosine')body.metric=metric;
+    out.style.display='block';out.className='try-out loading';out.textContent='Searching...';
+    apiCallRaw('/api/v1/store/query','POST',body,function(ok,data){out.className='try-out'+(ok?'':' error');out.textContent=data;});
+  }catch(e){out.style.display='block';out.className='try-out error';out.textContent='Error: '+e.message;}
+}
+function doLookup(){
+  var id=document.getElementById('lookupId').value.trim();
+  var out=document.getElementById('lookupResult');
+  if(!id){out.style.display='block';out.className='try-out error';out.textContent='Enter a vector ID';return;}
+  out.style.display='block';out.className='try-out loading';out.textContent='Looking up...';
+  apiCallRaw('/api/v1/store/vectors/'+id,'GET',null,function(ok,data){out.className='try-out'+(ok?'':' error');out.textContent=data;});
+}
+function doNeighbors(){
+  var id=document.getElementById('lookupId').value.trim();
+  var out=document.getElementById('lookupResult');
+  if(!id){out.style.display='block';out.className='try-out error';out.textContent='Enter a vector ID';return;}
+  out.style.display='block';out.className='try-out loading';out.textContent='Fetching neighbors...';
+  apiCallRaw('/api/v1/store/graph/neighbors/'+id,'GET',null,function(ok,data){out.className='try-out'+(ok?'':' error');out.textContent=data;});
+}
+function doDelete(){
+  var raw=document.getElementById('deleteIds').value.trim();
+  var out=document.getElementById('deleteResult');
+  if(!raw){out.style.display='block';out.className='try-out error';out.textContent='Enter vector IDs';return;}
+  var ids=raw.split(',').map(function(s){return parseInt(s.trim())}).filter(function(n){return !isNaN(n)});
+  if(!ids.length){out.style.display='block';out.className='try-out error';out.textContent='No valid IDs';return;}
+  if(!confirm('Delete '+ids.length+' vector(s)?'))return;
+  out.style.display='block';out.className='try-out loading';out.textContent='Deleting...';
+  apiCallRaw('/api/v1/store/delete','POST',{ids:ids},function(ok,data){out.className='try-out'+(ok?'':' error');out.textContent=data;});
+}
+
+// === API helper ===
+function apiCallRaw(path,method,body,cb){
+  if(!BASE){cb(false,'Not connected. Enter IP in the top bar and click Connect.');return;}
+  var xhr=new XMLHttpRequest();xhr.timeout=15000;xhr.open(method||'GET',BASE+path,true);
+  if(body)xhr.setRequestHeader('Content-Type','application/json');
+  var token=localStorage.getItem('cognitum_token');
+  if(token)xhr.setRequestHeader('Authorization','Bearer '+token);
+  xhr.onload=function(){
+    if(xhr.status===401){cb(false,'401 Unauthorized \u2014 pair first (Pairing section).\n\n'+xhr.responseText);return;}
+    try{cb(xhr.status<400,JSON.stringify(JSON.parse(xhr.responseText),null,2));}catch(e){cb(xhr.status<400,xhr.responseText);}};
+  xhr.onerror=function(){cb(false,'Connection failed.\nUsing: '+BASE+'\nAccept the self-signed cert first.');};
+  xhr.ontimeout=function(){cb(false,'Timed out (15s).');};
+  xhr.send(body?JSON.stringify(body):null);
+}
+function apiAction(path,outId,method){
+  var out=document.getElementById(outId);out.style.display='block';out.className='try-out loading';out.textContent='Loading...';
+  apiCallRaw(path,method||'GET',null,function(ok,data){out.className='try-out'+(ok?'':' error');out.textContent=data;});
+}
+
+// === Auth status ===
+function updateAuthStatus(){
+  var el=document.getElementById('authStatus');if(!el)return;
+  var btn=document.getElementById('pairBtn');
+  var token=localStorage.getItem('cognitum_token');
+  if(token){
+    el.innerHTML='<span style="color:var(--green);font-size:11px">\u25CF Paired</span>';
+    if(btn)btn.style.display='none';
+  }else{
+    el.innerHTML='<span style="color:var(--amber);font-size:11px">\u25CB Not paired</span>';
+    if(btn)btn.style.display='inline-block';
+  }
+}
+updateAuthStatus();
+
+// === Pairing (ADR-048) ===
+function doPair(){
+  var out=document.getElementById('pairOutput');
+  if(!BASE){out.className='try-out error';out.textContent='Not connected. Enter IP in the top bar and click Connect.';return;}
+  out.className='try-out loading';out.textContent='Opening pairing window...';
+  function tryPair(){
+    out.textContent='Pairing...';
+    apiCallRaw('/api/v1/pair','POST',{client_name:'guide-user'},function(ok2,pairResp){
+      out.className='try-out'+(ok2?'':' error');
+      if(ok2){
+        try{
+          var data=JSON.parse(pairResp);
+          if(data.token){
+            localStorage.setItem('cognitum_token',data.token);
+            out.innerHTML='<strong style="color:var(--green)">Paired!</strong> Token saved to browser.\n\n'+
+              '<code style="word-break:break-all;user-select:all;display:block;margin:8px 0;padding:8px;background:var(--bg);border:1px solid var(--border);border-radius:4px">'+data.token+'</code>'+
+              '<small style="color:var(--amber)">Save this token \u2014 it will not be shown again.</small>';
+            updateAuthStatus();
+          }else{out.textContent=pairResp;}
+        }catch(e){out.textContent=pairResp;}
+      }else{
+        if(pairResp.indexOf('window closed')!==-1||pairResp.indexOf('localhost')!==-1){
+          out.innerHTML='<strong>Pairing window is closed.</strong>\n\nIf connected via USB, click Pair again.\nIf via WiFi, open the window first via SSH:\n'+
+            '<code style="display:block;margin:8px 0;padding:8px;background:var(--bg);border:1px solid var(--border);border-radius:4px;user-select:all">'+
+            'ssh genesis@cognitum.local "curl -sk -X POST https://localhost:8443/api/v1/pair/window"</code>'+
+            'Then click <strong>Pair</strong> again within 30 seconds.';
+        }else{out.textContent=pairResp;}
+      }
+    });
+  }
+  apiCallRaw('/api/v1/pair/window','POST',{},function(ok,windowResp){
+    if(ok){out.textContent='Window open \u2014 pairing...';tryPair();}
+    else{out.textContent='Window call failed (WiFi?) \u2014 trying to pair directly...';tryPair();}
+  });
+}
+
+function doUnpair(){
+  var out=document.getElementById('pairOutput');
+  if(!BASE){out.className='try-out error';out.textContent='Not connected.';return;}
+  var token=localStorage.getItem('cognitum_token');
+  if(!token){out.className='try-out error';out.textContent='No token saved \u2014 not paired from this browser.';return;}
+  out.className='try-out loading';out.textContent='Unpairing...';
+  var xhr=new XMLHttpRequest();xhr.timeout=10000;
+  xhr.open('DELETE',BASE+'/api/v1/pair/guide-user',true);
+  xhr.setRequestHeader('Authorization','Bearer '+token);
+  xhr.onload=function(){
+    if(xhr.status>=200&&xhr.status<400){
+      localStorage.removeItem('cognitum_token');
+      out.className='try-out';out.innerHTML='<strong style="color:var(--green)">Unpaired.</strong> Token removed from browser.';
+      updateAuthStatus();
+    }else{out.className='try-out error';out.textContent='Unpair failed ('+xhr.status+'):\n'+xhr.responseText;}
+  };
+  xhr.onerror=function(){out.className='try-out error';out.textContent='Network error';};
+  xhr.ontimeout=function(){out.className='try-out error';out.textContent='Timed out';};
+  xhr.send();
+}
+
+function loadPairedClients(){
+  var out=document.getElementById('clientsOutput');
+  if(!BASE){out.className='try-out error';out.textContent='Not connected.';return;}
+  out.className='try-out loading';out.textContent='Loading...';
+  apiCallRaw('/api/v1/pair/clients','GET',null,function(ok,data){
+    if(!ok){out.className='try-out error';out.textContent=data;return;}
+    try{
+      var resp=JSON.parse(data);
+      var clients=resp.clients||resp;
+      if(!Array.isArray(clients)){out.className='try-out';out.textContent=data;return;}
+      if(clients.length===0){out.className='try-out';out.textContent='No paired clients.';return;}
+      var lines=['Paired clients ('+clients.length+'):\n'];
+      clients.forEach(function(c,i){
+        var created=c.created_at?new Date(c.created_at*1000).toLocaleString():'?';
+        var seen=c.last_seen?new Date(c.last_seen*1000).toLocaleString():'never';
+        lines.push((i+1)+'. '+c.name+'  (created: '+created+', last seen: '+seen+')');
+      });
+      out.className='try-out';out.textContent=lines.join('\n');
+    }catch(e){out.className='try-out';out.textContent=data;}
+  });
+}
+
+// === Config panels ===
+function toggleCfg(header){header.nextElementSibling.classList.toggle('open');}
+function loadCfg(type){
+  var paths={thermal:'/api/v1/thermal/config',temporal:'/api/v1/coherence/config',cognitive:'/api/v1/cognitive/config',sensor:'/api/v1/sensor/embedding/config'};
+  var st=document.getElementById('cfg'+type.charAt(0).toUpperCase()+type.slice(1)+'Status');
+  st.textContent='Loading...';
+  if(!BASE){st.textContent='Not connected';return;}
+  xhrGet(BASE+paths[type],function(d){
+    if(!d){st.textContent='Failed';return;}
+    st.textContent='Loaded';
+    if(type==='thermal'){
+      if(d.max_step!=null)document.getElementById('cfgMaxStep').value=d.max_step;
+      if(d.demand_holdoff!=null)document.getElementById('cfgHoldoff').value=d.demand_holdoff;
+      if(d.turbo_max_duration_secs!=null)document.getElementById('cfgTurboMax').value=d.turbo_max_duration_secs;
+      if(d.turbo_cooldown_secs!=null)document.getElementById('cfgTurboCool').value=d.turbo_cooldown_secs;
+    }else if(type==='temporal'){
+      if(d.alpha!=null)document.getElementById('cfgAlpha').value=d.alpha;
+      if(d.sim_gate!=null)document.getElementById('cfgSimGate').value=d.sim_gate;
+      if(d.max_slices!=null)document.getElementById('cfgMaxSlices').value=d.max_slices;
+      if(d.slice_mode!=null)document.getElementById('cfgSliceMode').value=d.slice_mode;
+    }else if(type==='cognitive'){
+      if(d.tick_every_n_cycles!=null)document.getElementById('cfgTickEvery').value=d.tick_every_n_cycles;
+      if(d.slab_size_kb!=null)document.getElementById('cfgSlab').value=d.slab_size_kb;
+      if(d.max_receipts!=null)document.getElementById('cfgMaxReceipts').value=d.max_receipts;
+      if(d.enabled!=null)document.getElementById('cfgCogEnabled').value=d.enabled?'true':'false';
+    }else if(type==='sensor'){
+      document.getElementById('cfgSensorOut').textContent=JSON.stringify(d,null,2);
+    }
+  });
+}
+function saveCfg(type){
+  var paths={thermal:'/api/v1/thermal/config',temporal:'/api/v1/coherence/config',cognitive:'/api/v1/cognitive/config'};
+  var outId='cfg'+type.charAt(0).toUpperCase()+type.slice(1)+'Out';
+  var out=document.getElementById(outId);out.style.display='block';
+  var body={};
+  if(type==='thermal'){
+    body.max_step=parseInt(document.getElementById('cfgMaxStep').value);
+    body.demand_holdoff=parseInt(document.getElementById('cfgHoldoff').value);
+    body.turbo_max_duration_secs=parseInt(document.getElementById('cfgTurboMax').value);
+    body.turbo_cooldown_secs=parseInt(document.getElementById('cfgTurboCool').value);
+  }else if(type==='temporal'){
+    body.alpha=parseFloat(document.getElementById('cfgAlpha').value);
+    body.sim_gate=parseFloat(document.getElementById('cfgSimGate').value);
+    body.max_slices=parseInt(document.getElementById('cfgMaxSlices').value);
+    body.slice_mode=document.getElementById('cfgSliceMode').value;
+  }else if(type==='cognitive'){
+    body.tick_every_n_cycles=parseInt(document.getElementById('cfgTickEvery').value);
+    body.slab_size_kb=parseInt(document.getElementById('cfgSlab').value);
+    body.max_receipts=parseInt(document.getElementById('cfgMaxReceipts').value);
+    body.enabled=document.getElementById('cfgCogEnabled').value==='true';
+  }
+  apiCallRaw(paths[type],'PUT',body,function(ok,data){
+    out.className='try-out'+(ok?'':' error');out.textContent=ok?'Saved successfully.\n\n'+data:'Save failed (paired?).\n\n'+data;
+  });
+}
+
+// ── MCP Proxy try-it functions ──────────────────────────────
+function mcpBase(){
+  if(!BASE)return null;
+  // Replace port with 8444 and drop /api/v1 path, use http not https
+  var u=BASE.replace(/:\d+/,':8444').replace(/\/api\/v1$/,'').replace(/^https:/,'http:');
+  return u+'/mcp';
+}
+
+function mcpCall(body,outId,cb){
+  var el=document.getElementById(outId);
+  var url=mcpBase();
+  if(!url){el.className='try-out error';el.textContent='Not connected. Enter IP in the top bar and click Connect.';return;}
+  el.className='try-out loading';el.textContent='Loading...';
+  var xhr=new XMLHttpRequest();xhr.timeout=10000;
+  xhr.open('POST',url,true);
+  xhr.setRequestHeader('Content-Type','application/json');
+  xhr.onload=function(){
+    try{var d=JSON.parse(xhr.responseText);if(cb)cb(d,el);else{el.className='try-out';el.textContent=JSON.stringify(d,null,2);}}
+    catch(e){el.className='try-out';el.textContent=xhr.responseText;}
+  };
+  xhr.onerror=function(){el.className='try-out error';el.textContent='MCP connection failed.\nUsing: '+url+'\nMCP runs on port 8444 (plain HTTP). Make sure the Seed is running the MCP-enabled firmware.';};
+  xhr.ontimeout=function(){el.className='try-out error';el.textContent='MCP request timed out.\nUsing: '+url;};
+  xhr.send(JSON.stringify(body));
+}
+
+function tryMcpInit(){
+  // Batch: initialize + notification + status tool call
+  var batch=[
+    {"jsonrpc":"2.0","method":"initialize","id":1,"params":{"protocolVersion":"2025-11-25","clientInfo":{"name":"guide","version":"1.0"}}},
+    {"jsonrpc":"2.0","method":"notifications/initialized"},
+    {"jsonrpc":"2.0","method":"tools/call","id":2,"params":{"name":"seed.status.get","arguments":{}}}
+  ];
+  mcpCall(batch,'mcpOutput',function(d,el){
+    el.className='try-out';
+    if(Array.isArray(d)){
+      var parts=[];
+      d.forEach(function(r,i){
+        if(r.result&&r.result.serverInfo)parts.push('Session initialized: '+r.result.serverInfo.name+' v'+r.result.serverInfo.version+'\nProtocol: '+r.result.protocolVersion);
+        else if(r.result&&r.result.content)try{parts.push('Status:\n'+JSON.stringify(JSON.parse(r.result.content[0].text),null,2));}catch(e){parts.push(JSON.stringify(r.result,null,2));}
+        else parts.push(JSON.stringify(r,null,2));
+      });
+      el.textContent=parts.join('\n\n');
+    }else el.textContent=JSON.stringify(d,null,2);
+  });
+}
+
+function tryMcpToolsList(){
+  var batch=[
+    {"jsonrpc":"2.0","method":"initialize","id":1,"params":{"protocolVersion":"2025-11-25","clientInfo":{"name":"guide"}}},
+    {"jsonrpc":"2.0","method":"notifications/initialized"},
+    {"jsonrpc":"2.0","method":"tools/list","id":2,"params":{}}
+  ];
+  mcpCall(batch,'mcpToolsOutput',function(d,el){
+    el.className='try-out';
+    if(Array.isArray(d)){
+      var toolsResp=d.find(function(r){return r.result&&r.result.tools;});
+      if(toolsResp){
+        var lines=toolsResp.result.tools.map(function(t){
+          var task=t.annotations&&t.annotations.taskRequired?' [TASK]':'';
+          return t.name+task+'\n  '+t.description;
+        });
+        el.textContent='12 MCP Tools:\n\n'+lines.join('\n\n');
+      }else el.textContent=JSON.stringify(d,null,2);
+    }else el.textContent=JSON.stringify(d,null,2);
+  });
+}
+
+function tryMcpQuery(){
+  var vec=[];for(var i=0;i<8;i++)vec.push(parseFloat((Math.random()*2-1).toFixed(4)));
+  var batch=[
+    {"jsonrpc":"2.0","method":"initialize","id":1,"params":{"protocolVersion":"2025-11-25","clientInfo":{"name":"guide"}}},
+    {"jsonrpc":"2.0","method":"notifications/initialized"},
+    {"jsonrpc":"2.0","method":"tools/call","id":2,"params":{"name":"seed.memory.query","arguments":{"query":vec,"k":5}}}
+  ];
+  mcpCall(batch,'mcpQueryOutput',function(d,el){
+    el.className='try-out';
+    if(Array.isArray(d)){
+      var qResp=d.find(function(r){return r.id===2;});
+      if(qResp&&qResp.result&&qResp.result.content){
+        try{
+          var data=JSON.parse(qResp.result.content[0].text);
+          var lines=['Query vector: ['+vec.join(', ')+']','','Results ('+data.count+' of k='+data.k+'):'];
+          (data.results||[]).forEach(function(r,i){lines.push((i+1)+'. ID='+r.id+'  distance='+r.distance.toFixed(6));});
+          el.textContent=lines.join('\n');
+        }catch(e){el.textContent=JSON.stringify(qResp,null,2);}
+      }else if(qResp&&qResp.error){el.className='try-out error';el.textContent='Error: '+qResp.error.message;}
+      else el.textContent=JSON.stringify(d,null,2);
+    }else el.textContent=JSON.stringify(d,null,2);
+  });
+}
+</script>
+</body>
+</html>

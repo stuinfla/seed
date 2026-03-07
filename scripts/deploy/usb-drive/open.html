@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cognitum Seed</title>
+<style>
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    --font:'Segoe UI',system-ui,-apple-system,sans-serif;
+    --mono:'Cascadia Code','Fira Code',Consolas,monospace;
+    --bg:#0a0e1a;
+    --card:#171d30;
+    --border:#252d45;
+    --text:#e0e4f0;
+    --dim:#8890a8;
+    --cyan:#4ecdc4;
+    --cyan-dim:rgba(78,205,196,0.15);
+    --green:#6bcb77;
+    --orange:#f0a500;
+    --red:#e74c3c;
+    --r:10px;
+  }
+  body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh;display:flex;align-items:center;justify-content:center}
+  .container{max-width:520px;padding:40px 28px;text-align:center}
+  .brand{display:inline-flex;align-items:center;gap:10px;margin-bottom:28px}
+  .brand-icon{width:40px;height:40px;background:var(--cyan-dim);border-radius:10px;display:flex;align-items:center;justify-content:center}
+  .brand-icon svg{width:24px;height:24px;stroke:var(--cyan);fill:none;stroke-width:2}
+  .brand-text{font-size:13px;font-weight:500;letter-spacing:.5px;color:var(--dim)}
+  .brand-text b{color:var(--cyan);font-weight:600}
+  h1{font-size:26px;font-weight:600;color:#fff;margin-bottom:6px}
+  .subtitle{font-size:14px;color:var(--dim);margin-bottom:28px}
+
+  /* ── Connection cards ────────────────────────────────── */
+  .connections{display:flex;flex-direction:column;gap:10px;margin-bottom:24px}
+  .conn{
+    display:flex;align-items:center;gap:14px;
+    background:var(--card);border:1px solid var(--border);border-radius:var(--r);
+    padding:14px 18px;text-decoration:none;color:var(--text);
+    transition:all .2s;cursor:pointer;text-align:left;
+  }
+  .conn:hover{border-color:var(--cyan);transform:translateY(-1px)}
+  .conn.detected{border-color:var(--green);box-shadow:0 0 12px rgba(107,203,119,.2)}
+  .conn.detected .conn-dot{background:var(--green);box-shadow:0 0 6px rgba(107,203,119,.5)}
+  .conn.checking .conn-dot{background:var(--orange);animation:pulse 1s infinite}
+  .conn.failed .conn-dot{background:var(--red)}
+  .conn-dot{width:10px;height:10px;border-radius:50%;background:#505872;flex-shrink:0;transition:background .3s}
+  .conn-info{flex:1;min-width:0}
+  .conn-label{font-size:14px;font-weight:600;margin-bottom:2px}
+  .conn-url{font-family:var(--mono);font-size:12px;color:var(--dim);word-break:break-all}
+  .conn-status{font-size:11px;color:var(--dim);flex-shrink:0;text-align:right;min-width:70px}
+  .conn-arrow{color:var(--cyan);font-size:18px;flex-shrink:0;opacity:.5;transition:opacity .2s}
+  .conn:hover .conn-arrow{opacity:1}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+
+  /* ── Custom IP ───────────────────────────────────────── */
+  .custom{
+    background:var(--card);border:1px solid var(--border);border-radius:var(--r);
+    padding:16px 18px;margin-bottom:24px;text-align:left;
+  }
+  .custom label{font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:1px;display:block;margin-bottom:8px}
+  .custom-row{display:flex;gap:8px}
+  .custom input{
+    flex:1;background:var(--bg);border:1px solid var(--border);border-radius:6px;
+    padding:10px 14px;color:var(--text);font-family:var(--mono);font-size:13px;outline:none;
+  }
+  .custom input:focus{border-color:var(--cyan)}
+  .go-btn{
+    background:var(--cyan);color:#0a0e1a;font-size:13px;font-weight:600;
+    padding:10px 20px;border-radius:6px;border:none;cursor:pointer;transition:background .2s;
+  }
+  .go-btn:hover{background:#3dbdb5}
+
+  /* ── Steps ───────────────────────────────────────────── */
+  .steps{text-align:left;background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:18px 20px;margin-bottom:24px}
+  .steps h2{font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:1.5px;margin-bottom:14px}
+  .step{display:flex;align-items:flex-start;margin-bottom:10px}
+  .step:last-child{margin-bottom:0}
+  .step-num{
+    flex-shrink:0;width:22px;height:22px;background:var(--cyan-dim);color:var(--cyan);
+    border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-size:11px;font-weight:700;margin-right:12px;margin-top:1px;
+  }
+  .step-text{font-size:13px;line-height:1.5}
+  .note{font-size:12px;color:#505872;line-height:1.6;max-width:360px;margin:0 auto}
+  .note a{color:var(--cyan);text-decoration:none}
+  .note a:hover{text-decoration:underline}
+  .scan-info{font-size:11px;color:var(--dim);margin-top:6px}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="brand">
+    <div class="brand-icon">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4M4.93 4.93l2.83 2.83m8.48 8.48l2.83 2.83M4.93 19.07l2.83-2.83m8.48-8.48l2.83-2.83"/></svg>
+    </div>
+    <span class="brand-text"><b>Cognitum</b> Seed</span>
+  </div>
+
+  <h1>Connect to Your Seed</h1>
+  <p class="subtitle">Portable Neural Intelligence by RuVector</p>
+
+  <div class="connections" id="connections">
+    <!-- Populated by JS -->
+  </div>
+
+  <div class="custom">
+    <label>WiFi / Custom IP</label>
+    <div class="custom-row">
+      <input id="customIp" type="text" placeholder="192.168.1.x" value="">
+      <button class="go-btn" onclick="goCustom()">Go</button>
+    </div>
+  </div>
+
+  <div class="steps">
+    <h2>First Time Setup</h2>
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-text">Plug the Seed into a <strong>USB data port</strong> (not power-only)</div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-text">Wait 10 seconds for the USB network to appear</div>
+    </div>
+    <div class="step">
+      <div class="step-num">3</div>
+      <div class="step-text">Click the <strong>green</strong> connection above, or enter the IP manually</div>
+    </div>
+    <div class="step">
+      <div class="step-num">4</div>
+      <div class="step-text">If you see a certificate warning, click <strong>Advanced &rarr; Proceed</strong></div>
+    </div>
+    <div class="step">
+      <div class="step-num">5</div>
+      <div class="step-text">Click <strong>Pair</strong> in the guide to get a bearer token (write access)</div>
+    </div>
+  </div>
+
+  <div id="wifiHint" style="display:none;background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:18px 20px;margin-bottom:24px;text-align:left">
+    <h2 style="font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:1.5px;margin-bottom:14px">No Connection Detected</h2>
+    <p style="font-size:13px;line-height:1.6;margin-bottom:14px">
+      The Seed wasn't found via USB or WiFi. This can happen if:
+    </p>
+    <ul style="font-size:13px;line-height:1.8;padding-left:20px;margin-bottom:14px;color:var(--dim)">
+      <li>You're using a <strong style="color:var(--text)">USB hub</strong> &mdash; connect directly to the computer instead</li>
+      <li>You're using an <strong style="color:var(--text)">OTG cable/adapter</strong> &mdash; use a regular micro-USB cable</li>
+      <li>WiFi isn't configured yet &mdash; connect via USB first, then set up WiFi from the <a href="guide.html" style="color:var(--cyan)">guide</a></li>
+    </ul>
+    <p style="font-size:13px;line-height:1.6">
+      Once connected via USB, open the <a href="guide.html" style="color:var(--cyan)">guide</a> &rarr; <strong>WiFi Setup</strong> to configure wireless access. After that, the Seed works through USB hubs and over WiFi.
+    </p>
+  </div>
+
+  <p class="note">
+    <a href="guide.html">Open offline guide</a> (API buttons require a live connection)<br><br>
+    <a href="https://cognitum.one">cognitum.one</a>
+  </p>
+</div>
+
+<script>
+// ── Cognitum Seed Auto-Detection ──────────────────────────────────
+//
+// Problem: Browsers block XHR/fetch from file:// origins to http(s)://
+// addresses due to CORS and mixed-content policies. This means we
+// CANNOT reliably auto-detect via XMLHttpRequest from a USB drive.
+//
+// Solution: Use <img> beacon probing. We inject a hidden <img> with
+// src pointing to a known API endpoint. The browser will attempt to
+// load it regardless of CORS. We use onload/onerror + timing to
+// determine reachability:
+//   - onload: server responded (image decode may fail, but connection works)
+//   - onerror within ~200ms: connection refused (fast fail = host exists but port closed)
+//   - onerror after timeout: host unreachable (slow fail)
+//
+// For HTTP endpoints (port 80), this works from file:// without any
+// certificate issues. For HTTPS with self-signed certs, the browser
+// will still block the image load, but that's okay — we try HTTP first.
+//
+// The build script injects known WiFi IPs at build time via the
+// WIFI_ADDRS placeholder. USB link-local (169.254.42.1) is always tried.
+
+var WIFI_ADDRS = [/*__WIFI_ADDRS__*/];
+
+// Build candidate list — HTTP first (no cert), then HTTPS
+var CANDIDATES = [];
+
+// WiFi HTTP (injected at build time — highest priority, no cert needed)
+WIFI_ADDRS.forEach(function(ip) {
+  CANDIDATES.push({ label: 'WiFi', url: 'http://' + ip, guide: 'http://' + ip + '/guide', proto: 'http' });
+});
+
+// WiFi HTTPS (needs cert acceptance)
+WIFI_ADDRS.forEach(function(ip) {
+  CANDIDATES.push({ label: 'WiFi (HTTPS)', url: 'https://' + ip + ':8443', guide: 'https://' + ip + ':8443/guide', proto: 'https' });
+});
+
+// USB HTTP (always available when USB cable connected — no cert needed)
+CANDIDATES.push({ label: 'USB', url: 'http://169.254.42.1', guide: 'http://169.254.42.1/guide', proto: 'http' });
+
+// USB HTTPS
+CANDIDATES.push({ label: 'USB (HTTPS)', url: 'https://169.254.42.1:8443', guide: 'https://169.254.42.1:8443/guide', proto: 'https' });
+
+// mDNS HTTPS (requires Bonjour/avahi on host)
+CANDIDATES.push({ label: 'mDNS', url: 'https://cognitum.local:8443', guide: 'https://cognitum.local:8443/guide', proto: 'https' });
+
+// ── Render connection cards ──────────────────────────────────────
+var container = document.getElementById('connections');
+
+CANDIDATES.forEach(function(c, i) {
+  var el = document.createElement('a');
+  el.href = c.guide;
+  el.className = 'conn checking';
+  el.id = 'conn-' + i;
+  el.innerHTML =
+    '<span class="conn-dot"></span>' +
+    '<div class="conn-info">' +
+      '<div class="conn-label">' + c.label + '</div>' +
+      '<div class="conn-url">' + c.url + '</div>' +
+    '</div>' +
+    '<span class="conn-status" id="status-' + i + '">checking...</span>' +
+    '<span class="conn-arrow">&#8250;</span>';
+  container.appendChild(el);
+});
+
+// ── Image beacon probing ─────────────────────────────────────────
+// We load a small known endpoint as an image. The response won't be
+// a valid image, but the browser still makes the TCP connection.
+// - If the connection succeeds, onerror fires FAST (image decode fail)
+//   with a timing < 1000ms on LAN
+// - If the host is unreachable, onerror fires SLOW (timeout)
+// We detect "reachable" via timing: fast error = reachable.
+//
+// For HTTP endpoints from file:// origin, this works without CORS.
+// For HTTPS with self-signed certs, the browser refuses the connection
+// entirely, so onerror fires fast — we can't distinguish from "port open
+// but bad cert" vs "port closed". That's why HTTP is preferred.
+
+var detected = false;
+var probesDone = 0;
+var PROBE_TIMEOUT = 4000; // ms
+
+function probeCandidate(c, index) {
+  var el = document.getElementById('conn-' + index);
+  var statusEl = document.getElementById('status-' + index);
+  var start = Date.now();
+  var done = false;
+
+  var img = new Image();
+  var timer = setTimeout(function() {
+    if (done) return;
+    done = true;
+    // Timeout — host unreachable
+    el.className = 'conn failed';
+    statusEl.textContent = 'unreachable';
+    probesDone++;
+    checkAllDone();
+  }, PROBE_TIMEOUT);
+
+  img.onload = function() {
+    if (done) return;
+    done = true;
+    clearTimeout(timer);
+    markDetected(c, index, el, statusEl);
+  };
+
+  img.onerror = function() {
+    if (done) return;
+    done = true;
+    clearTimeout(timer);
+    var elapsed = Date.now() - start;
+
+    // Fast error (< 1500ms) from HTTP = server responded but it's not an image
+    // This means the host IS reachable and the port IS open.
+    if (c.proto === 'http' && elapsed < 1500) {
+      markDetected(c, index, el, statusEl);
+      return;
+    }
+
+    // For HTTPS, fast error could be cert rejection — still mark as available
+    // because clicking the link will show the cert warning (which user can accept)
+    if (c.proto === 'https' && elapsed < 1500) {
+      el.className = 'conn';
+      statusEl.textContent = 'cert required';
+      statusEl.style.color = 'var(--orange)';
+      probesDone++;
+      checkAllDone();
+      return;
+    }
+
+    // Slow error = unreachable
+    el.className = 'conn failed';
+    statusEl.textContent = 'unreachable';
+    probesDone++;
+    checkAllDone();
+  };
+
+  // Use a unique cache-buster to prevent browser caching
+  img.src = c.url + '/api/v1/status?_cb=' + Date.now() + '-' + index;
+}
+
+function markDetected(c, index, el, statusEl) {
+  el.className = 'conn detected';
+  statusEl.textContent = 'connected';
+  statusEl.style.color = 'var(--green)';
+  probesDone++;
+
+  if (!detected) {
+    detected = true;
+    // Auto-redirect to the first detected endpoint after a brief flash
+    // so the user sees the green indicator before navigating away
+    setTimeout(function() {
+      window.location.href = c.guide;
+    }, 800);
+  }
+  checkAllDone();
+}
+
+function checkAllDone() {
+  // All probes finished, none detected — show hint after all retries exhausted
+  if (probesDone >= CANDIDATES.length && !detected && retryCount >= MAX_RETRIES) {
+    document.getElementById('wifiHint').style.display = 'block';
+  }
+}
+
+// Start all probes in parallel
+CANDIDATES.forEach(function(c, i) {
+  probeCandidate(c, i);
+});
+
+// ── Retry every 5 seconds if not detected ────────────────────────
+// The USB network adapter may take 10-15 seconds to come up on Windows.
+var retryCount = 0;
+var MAX_RETRIES = 12; // 60 seconds total
+var retryInterval = setInterval(function() {
+  if (detected || retryCount >= MAX_RETRIES) {
+    clearInterval(retryInterval);
+    return;
+  }
+  retryCount++;
+  probesDone = 0;
+  // Re-probe only HTTP candidates (HTTPS cert errors are deterministic)
+  CANDIDATES.forEach(function(c, i) {
+    if (c.proto === 'http') {
+      var el = document.getElementById('conn-' + i);
+      var statusEl = document.getElementById('status-' + i);
+      el.className = 'conn checking';
+      statusEl.textContent = 'retrying...';
+      statusEl.style.color = '';
+      probeCandidate(c, i);
+    } else {
+      probesDone++; // count HTTPS as already done
+    }
+  });
+}, 5000);
+
+// ── Manual entry fallback ────────────────────────────────────────
+function goCustom() {
+  var ip = document.getElementById('customIp').value.trim();
+  if (!ip) return;
+  // Default to HTTP (no cert hassle) unless user typed https://
+  if (ip.indexOf('://') === -1) ip = 'http://' + ip;
+  // Don't append port for HTTP (port 80 is default)
+  if (ip.match(/^https:\/\/[^:\/]+$/)) ip += ':8443';
+  window.location.href = ip + '/guide';
+}
+document.getElementById('customIp').addEventListener('keydown', function(e) {
+  if (e.key === 'Enter') goCustom();
+});
+</script>
+</body>
+</html>
