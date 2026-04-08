@@ -157,7 +157,9 @@ mod linux {
         // epoll — tokio/std polling (even in blocking mode, std may use epoll)
         v.push(libc::SYS_epoll_create1);
         v.push(libc::SYS_epoll_ctl);
+        #[cfg(not(target_arch = "aarch64"))]
         v.push(libc::SYS_epoll_wait);
+        v.push(libc::SYS_epoll_pwait);
 
         // poll — fallback polling
         #[cfg(any(target_arch = "x86_64", target_arch = "arm"))]
@@ -193,8 +195,10 @@ mod linux {
         }
         // ARM/aarch64 use *at variants
         // 32-bit ARM has SYS_fstatat64 instead of SYS_fstatat
-        #[cfg(not(target_arch = "arm"))]
+        #[cfg(target_arch = "x86_64")]
         v.push(libc::SYS_fstatat);
+        #[cfg(target_arch = "aarch64")]
+        v.push(libc::SYS_newfstatat);
         #[cfg(target_arch = "arm")]
         v.push(libc::SYS_fstatat64);
         v.push(libc::SYS_faccessat);
@@ -341,13 +345,14 @@ mod linux {
         #[cfg(not(target_arch = "arm"))]
         v.push(libc::SYS_execveat);
         v.push(libc::SYS_wait4);
-        #[cfg(not(target_arch = "arm"))]
+        #[cfg(target_arch = "x86_64")]
         v.push(libc::SYS_vfork);
 
         // ── Misc ─────────────────────────────────────────────────────
         // Needed by std, libc, and TLS libraries.
-        v.push(libc::SYS_close);  // dup (already added, no harm)
+        v.push(libc::SYS_close);
         v.push(libc::SYS_dup);
+        #[cfg(not(target_arch = "aarch64"))]
         v.push(libc::SYS_dup2);
         #[cfg(not(target_arch = "arm"))]
         v.push(libc::SYS_dup3);
